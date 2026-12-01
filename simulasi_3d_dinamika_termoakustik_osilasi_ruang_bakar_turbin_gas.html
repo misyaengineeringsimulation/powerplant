@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi 3D Dinamika Termoakustik & Osilasi Ruang Bakar Turbin Gas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #060913;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom Scrollbar for Control Panels */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.4);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.8);
+        }
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #7dd3fc;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 2px;
+        }
+        .glass-panel {
+            background: rgba(11, 17, 32, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+        .hotspot-marker {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            z-index: 20;
+            transition: all 0.2s ease;
+        }
+        .hotspot-pulse {
+            animation: pulse-ring 2s infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.85); opacity: 0.9; }
+            70% { transform: scale(1.6); opacity: 0; }
+            100% { transform: scale(0.85); opacity: 0; }
+        }
+        @keyframes alarm-flash {
+            0%, 100% { border-color: rgba(244, 63, 94, 0.85); box-shadow: 0 0 20px rgba(244, 63, 94, 0.35); }
+            50% { border-color: rgba(244, 63, 94, 0.25); box-shadow: 0 0 5px rgba(244, 63, 94, 0.1); }
+        }
+        .alarm-box {
+            animation: alarm-flash 1.1s infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full z-0"></div>
+
+    <!-- 3D Hotspot Markers Overlay Container -->
+    <div id="hotspots-container" class="absolute inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- Top Header Bar -->
+    <header class="absolute top-0 left-0 right-0 z-20 p-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="glass-panel rounded-xl px-4 py-2 flex items-center gap-3 pointer-events-auto">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center shadow-lg shadow-orange-500/25">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold text-white tracking-wide flex items-center gap-2">
+                    COMBUSTION DYNAMICS 3D <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30">THERMOACOUSTICS</span>
+                </h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Simulasi Osilasi Akustik Ruang Bakar, Kriteria Rayleigh & Dampak HCF Turbin</p>
+            </div>
+        </div>
+
+        <!-- Camera & View Controls -->
+        <div class="glass-panel rounded-xl p-1.5 flex items-center gap-1 pointer-events-auto overflow-x-auto max-w-full">
+            <button onclick="setCameraPreset('combustor')" id="btn-cam-combustor" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/25 text-sky-300 border border-sky-500/40 transition whitespace-nowrap flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span> Ruang Bakar (Cutaway)
+            </button>
+            <button onclick="setCameraPreset('overview')" id="btn-cam-overview" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap">
+                Full Engine View
+            </button>
+            <button onclick="setCameraPreset('turbine')" id="btn-cam-turbine" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap">
+                NGV & Sudu Turbin
+            </button>
+            <div class="h-5 w-[1px] bg-slate-700 mx-1"></div>
+            <button onclick="triggerPerturbation()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/25 text-rose-300 border border-rose-500/50 hover:bg-rose-500/40 active:scale-95 transition whitespace-nowrap flex items-center gap-1">
+                ⚡ Trigger Gangguan (Impulse)
+            </button>
+            <button onclick="toggleAcousticWaves()" id="btn-waves" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500/35 transition whitespace-nowrap">
+                Gelombang p'(x,t): ON
+            </button>
+            <button onclick="toggleMobilePanels()" class="lg:hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                Panel
+            </button>
+        </div>
+    </header>
+
+    <!-- Status Banner / Alert Box -->
+    <div id="status-banner" class="absolute top-16 left-1/2 transform -translate-x-1/2 z-20 pointer-events-none transition-all duration-300">
+        <div id="status-pill" class="glass-panel px-4 py-1.5 rounded-full flex items-center gap-2 border border-emerald-500/40">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="status-text" class="text-xs font-bold text-emerald-300 tracking-wide">STABLE COMBUSTION — OSILASI TEREDAM (R &lt; 0)</span>
+        </div>
+    </div>
+
+    <!-- LEFT PANEL: Parameter Kontrol Termoakustik & Bahan Bakar -->
+    <aside id="left-panel" class="absolute top-24 bottom-4 left-3 sm:left-5 w-80 sm:w-[345px] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden transition-transform duration-300">
+        <div class="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                Parameter Operasi & DLN Control
+            </h2>
+            <button onclick="resetDefaults()" class="text-[11px] text-slate-400 hover:text-white underline">Reset</button>
+        </div>
+
+        <div class="p-3 overflow-y-auto space-y-3 flex-1 text-xs">
+            <!-- Quick Scenario Presets -->
+            <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Skenario Dinamika Ruang Bakar</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="applyScenario('stable')" id="scen-stable" class="scen-btn p-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 text-left transition">
+                        <div class="font-bold text-emerald-300 text-[11px]">1. Operasi Stabil</div>
+                        <div class="text-[10px] text-slate-400">DLN Tuned (R &lt; 0)</div>
+                    </button>
+                    <button onclick="applyScenario('rumble')" id="scen-rumble" class="scen-btn p-2 rounded-lg border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-left transition">
+                        <div class="font-bold text-sky-300 text-[11px]">2. Rumble (45 Hz)</div>
+                        <div class="text-[10px] text-slate-400">Near Lean Blowout</div>
+                    </button>
+                    <button onclick="applyScenario('humming')" id="scen-humming" class="scen-btn p-2 rounded-lg border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-left transition">
+                        <div class="font-bold text-amber-300 text-[11px]">3. Humming (240 Hz)</div>
+                        <div class="text-[10px] text-slate-400">Axial LCO Resonance</div>
+                    </button>
+                    <button onclick="applyScenario('screech')" id="scen-screech" class="scen-btn p-2 rounded-lg border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-left transition">
+                        <div class="font-bold text-rose-300 text-[11px]">4. Screech + H₂</div>
+                        <div class="text-[10px] text-slate-400">High-Freq & Flashback</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Slider 1: Equivalence Ratio (phi) -->
+            <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-semibold text-slate-200">Equivalence Ratio (<span class="font-mono text-sky-300">φ</span>)</span>
+                    <span id="val-phi" class="font-mono font-bold text-sky-400">0.58 (Lean Premix)</span>
+                </div>
+                <input type="range" id="slider-phi" min="0.45" max="1.05" step="0.01" value="0.58">
+                <p class="text-[10px] text-slate-400 mt-1">Mendekati <span class="font-mono text-sky-300">φ ≈ 0.48</span> memicu osilasi frekuensi rendah (<em>Rumble</em>) akibat fluktuasi pemadaman api lokal.</p>
+            </div>
+
+            <!-- Slider 2: Hydrogen (H2) Blending -->
+            <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-semibold text-slate-200">Hydrogen Blending (<span class="font-mono text-amber-300">% H₂</span>)</span>
+                    <span id="val-h2" class="font-mono font-bold text-amber-400">0 % (CH₄ Murni)</span>
+                </div>
+                <input type="range" id="slider-h2" min="0" max="100" step="1" value="0">
+                <p class="text-[10px] text-slate-400 mt-1">H₂ meningkatkan kecepatan nyala api (<span class="font-mono">S_L</span>), memperpendek waktu tunda (<span class="font-mono">τ</span>), & memicu <em>Screech</em> / <em>Flashback</em>.</p>
+            </div>
+
+            <!-- Slider 3: Lower Heating Value (LHV) -->
+            <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-semibold text-slate-200">Lower Heating Value (<span class="font-mono text-orange-300">LHV</span>)</span>
+                    <span id="val-lhv" class="font-mono font-bold text-orange-400">50.0 MJ/kg</span>
+                </div>
+                <input type="range" id="slider-lhv" min="20" max="120" step="0.5" value="50.0">
+                <p class="text-[10px] text-slate-400 mt-1">Energi kalor bahan bakar. Memengaruhi densitas pelepasan panas (<span class="font-mono">q'</span>) dan suhu nyala adiabatik.</p>
+            </div>
+
+            <!-- Slider 4: Pilot-to-Main Fuel Split (DLN Control) -->
+            <div class="bg-gradient-to-r from-emerald-950/40 to-slate-900/60 p-2.5 rounded-xl border border-emerald-500/30">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-semibold text-emerald-300">Pilot Fuel Split (DLN Stabilizer)</span>
+                    <span id="val-pilot" class="font-mono font-bold text-emerald-400">12 % Pilot</span>
+                </div>
+                <input type="range" id="slider-pilot" min="0" max="40" step="1" value="12">
+                <p class="text-[10px] text-slate-400 mt-1">Injeksi pilot difusi memutus kopling fase termoakustik untuk meredam <span class="font-mono">p'</span>, namun menaikkan emisi NOx.</p>
+            </div>
+
+            <!-- Slider 5: Air Mass Flow & Pressure Ratio -->
+            <div class="grid grid-cols-2 gap-2">
+                <div class="bg-slate-900/60 p-2 rounded-xl border border-slate-800">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[11px] font-medium text-slate-300">Aliran (<span class="font-mono">ṁ_a</span>)</span>
+                        <span id="val-ma" class="font-mono font-bold text-cyan-400 text-[11px]">115 kg/s</span>
+                    </div>
+                    <input type="range" id="slider-ma" min="60" max="180" step="1" value="115">
+                </div>
+                <div class="bg-slate-900/60 p-2 rounded-xl border border-slate-800">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[11px] font-medium text-slate-300">Rasio (<span class="font-mono">PR</span>)</span>
+                        <span id="val-pr" class="font-mono font-bold text-cyan-400 text-[11px]">18.0 : 1</span>
+                    </div>
+                    <input type="range" id="slider-pr" min="8" max="30" step="0.5" value="18.0">
+                </div>
+            </div>
+
+            <!-- Slider 6: Acoustic Damping / Helmholtz Resonator -->
+            <div class="bg-slate-900/60 p-2.5 rounded-xl border border-indigo-500/25">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="font-semibold text-indigo-300">Peredaman Akustik (Helmholtz)</span>
+                    <span id="val-damp" class="font-mono font-bold text-indigo-400">65 %</span>
+                </div>
+                <input type="range" id="slider-damp" min="10" max="100" step="1" value="65">
+                <p class="text-[10px] text-slate-400 mt-1">Efektivitas peredam pasif resonator Helmholtz & lubang pendingin liner dalam menyerap energi gelombang akustik.</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- RIGHT PANEL: Rayleigh Criterion, Time-Series p'/q', FFT & Turbine Impact -->
+    <aside id="right-panel" class="absolute top-24 bottom-4 right-3 sm:right-5 w-80 sm:w-[375px] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden transition-transform duration-300">
+        <div class="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400 flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                Analisis Termoakustik & FFT
+            </h2>
+            <span id="freq-badge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">225 Hz (Axial)</span>
+        </div>
+
+        <div class="p-3 overflow-y-auto space-y-3 flex-1 text-xs">
+            <!-- Key Thermoacoustic Metrics -->
+            <div class="grid grid-cols-3 gap-1.5">
+                <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-800">
+                    <div class="text-[10px] text-slate-400">Amplitudo <span class="font-mono">p'_rms</span></div>
+                    <div id="tele-prms" class="text-sm font-mono font-bold text-emerald-400 mt-0.5">1.4 kPa</div>
+                    <div id="tele-spl" class="text-[10px] text-slate-500 font-mono">156.9 dB</div>
+                </div>
+                <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-800">
+                    <div class="text-[10px] text-slate-400">Fase <span class="font-mono">θ (p' vs q')</span></div>
+                    <div id="tele-phase" class="text-sm font-mono font-bold text-sky-400 mt-0.5">118°</div>
+                    <div id="tele-tau" class="text-[10px] text-slate-500 font-mono">τ = 3.2 ms</div>
+                </div>
+                <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-800">
+                    <div class="text-[10px] text-slate-400">Rayleigh Index</div>
+                    <div id="tele-rayleigh" class="text-sm font-mono font-bold text-emerald-400 mt-0.5">-0.42</div>
+                    <div id="tele-rayleigh-state" class="text-[10px] text-emerald-500 font-mono">Damped (R&lt;0)</div>
+                </div>
+            </div>
+
+            <!-- Live Time-Series Graph: p'(t) vs q'(t) Phase Coupling -->
+            <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-[11px] font-semibold text-slate-200">Gelombang Waktu: Tekanan <span class="text-rose-400 font-mono">p'(t)</span> & Panas <span class="text-amber-400 font-mono">q'(t)</span></span>
+                </div>
+                <canvas id="waveform-canvas" class="w-full h-24 rounded-lg bg-slate-950 border border-slate-800/90"></canvas>
+                <div class="flex justify-between items-center mt-1 text-[10px] text-slate-400">
+                    <div class="flex items-center gap-2">
+                        <span class="flex items-center gap-1"><span class="w-2 h-0.5 bg-rose-400 inline-block"></span> p'(t) Tekanan</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-0.5 bg-amber-400 inline-block"></span> q'(t) Heat Release</span>
+                    </div>
+                    <span id="phase-relation-label" class="font-mono text-emerald-400">Out-of-Phase (Stabil)</span>
+                </div>
+            </div>
+
+            <!-- Live FFT Power Spectral Density Graph -->
+            <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-[11px] font-semibold text-slate-200">Spektrum Frekuensi FFT (dB vs Hz)</span>
+                    <span id="mode-label" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">Mode: Axial Humming</span>
+                </div>
+                <canvas id="fft-canvas" class="w-full h-24 rounded-lg bg-slate-950 border border-slate-800/90"></canvas>
+                <div class="flex justify-between text-[9px] font-mono text-slate-500 mt-1">
+                    <span>10Hz (Rumble)</span>
+                    <span>250Hz (Humming)</span>
+                    <span>1500Hz+ (Screech)</span>
+                </div>
+            </div>
+
+            <!-- Turbine Mechanical & Performance Impact Panel -->
+            <div id="impact-card" class="bg-slate-900/80 p-3 rounded-xl border border-slate-700 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-200 text-[11px] uppercase tracking-wider">Dampak Fisik & Mekanis ke Turbin</span>
+                    <span id="hcf-risk-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">HCF Risk: RENDAH</span>
+                </div>
+
+                <!-- Mechanical Stress & Emissions Bars -->
+                <div class="space-y-1.5 text-[11px]">
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-0.5">
+                            <span class="text-slate-400">1. Kelelahan Getaran Liner & Nozzle (HCF Stress)</span>
+                            <span id="val-hcf" class="font-mono text-emerald-400">14 %</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="bar-hcf" class="h-full bg-emerald-400 transition-all duration-150" style="width: 14%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-0.5">
+                            <span class="text-slate-400">2. Beban Dinamik Sudu Turbin (NGV / Blades)</span>
+                            <span id="val-blade-vib" class="font-mono text-sky-400">12 %</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="bar-blade-vib" class="h-full bg-sky-400 transition-all duration-150" style="width: 12%"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5 pt-1 text-[10px] font-mono">
+                        <div class="bg-slate-950/70 p-1.5 rounded border border-slate-800">
+                            <div class="text-slate-500">TIT (T₃)</div>
+                            <div id="tele-tit" class="text-slate-200 font-bold">1,310 °C</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-1.5 rounded border border-slate-800">
+                            <div class="text-slate-500">Daya Bersih</div>
+                            <div id="tele-power" class="text-emerald-400 font-bold">46.2 MW</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-1.5 rounded border border-slate-800">
+                            <div class="text-slate-500">Emisi NOx</div>
+                            <div id="tele-nox" class="text-amber-300 font-bold">18 ppm</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Engineering Diagnostic Text -->
+                <div class="pt-1.5 border-t border-slate-800">
+                    <p id="impact-explanation" class="text-[11px] text-slate-300 leading-relaxed">
+                        <strong>Kondisi Normal:</strong> Fluktuasi pelepasan panas <span class="font-mono text-amber-300">q'(t)</span> berada di luar fase (<span class="font-mono">θ = 118°</span>) terhadap gelombang tekanan akustik <span class="font-mono text-rose-300">p'(t)</span>. Energi akustik terdisipasi secara alami; liner ruang bakar dan sudu turbin beroperasi aman tanpa getaran resonansi.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Legend Pill -->
+    <div class="hidden md:flex absolute bottom-4 left-1/2 transform -translate-x-1/2 z-20 glass-panel px-4 py-2 rounded-full items-center gap-4 text-[11px]">
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Antinode Tekanan Tinggi (+p')</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> Rarefaksi Tekanan Rendah (-p')</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Nyala Api Berdenyut q'(t)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Pilot Stabilizer</div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. THERMOACOUSTIC & TURBINE PHYSICS ENGINE
+        // ==========================================
+        const state = {
+            phi: 0.58,          // Equivalence ratio (0.45 - 1.05)
+            h2Pct: 0,           // Hydrogen volume blending % (0 - 100)
+            lhv: 50.0,          // Lower Heating Value MJ/kg
+            pilotPct: 12,       // Pilot fuel split % (0 - 40)
+            ma: 115,            // Air mass flow kg/s
+            pr: 18.0,           // Compressor pressure ratio
+            dampingPct: 65,     // Acoustic damping / Helmholtz resonator %
+            showWaves: true,
+            mobilePanelsOpen: true,
+
+            // Dynamic acoustic variables
+            impulseEnergy: 0.0, // Triggered perturbation spike
+            pRmsKpa: 1.4,       // Acoustic pressure oscillation RMS (kPa)
+            splDb: 156.9,       // Sound Pressure Level (dB)
+            dominantFreq: 225,  // Hz
+            modeType: 'HUMMING',// RUMBLE, HUMMING, SCREECH
+            phaseDeg: 118,      // Phase lag θ between p'(t) and q'(t) in degrees
+            tauMs: 3.2,         // Convective time delay τ (ms)
+            rayleighIndex: -0.42,// Rayleigh criterion integral R = ∫ p'q' dt
+            flameSpeedMs: 0.42, // Laminar/turbulent flame speed indicator
+            flashbackRisk: 0,   // 0 to 100%
+            hcfStressPct: 14,   // Combustor liner/nozzle High-Cycle Fatigue stress
+            bladeVibPct: 12,    // Turbine NGV/rotor blade dynamic load
+            titCelsius: 1310,   // Turbine Inlet Temperature
+            netPowerMW: 46.2,   // Net power output
+            noxPpm: 18,         // NOx emissions
+            status: 'STABLE'    // STABLE, RUMBLE, HUMMING, SCREECH, FLASHBACK
+        };
+
+        function updateThermoacoustics(dt) {
+            // 1. Effective LHV & Flame Speed affected by Hydrogen Blending
+            // H2 has much higher flame speed (~7x methane) and alters mass/volumetric energy dynamics
+            const h2Frac = state.h2Pct / 100;
+            const flameSpeedFactor = 1.0 + Math.pow(h2Frac, 1.35) * 4.2 + (state.phi - 0.5) * 0.8;
+            state.flameSpeedMs = 0.38 * flameSpeedFactor;
+
+            // Bulk flow velocity inside combustor liner (proportional to mass flow / pressure density)
+            const bulkVelocity = (state.ma / 115) * (18 / state.pr) * 28.0; // m/s
+
+            // 2. Convective Time Delay τ (time for fuel/equivalence perturbation to reach flame front)
+            // Shorter when flame speed is high (H2) or bulk velocity is high
+            const injectorToFlameDist = 0.085; // meters
+            state.tauMs = (injectorToFlameDist / Math.max(8, bulkVelocity * 0.6 + state.flameSpeedMs * 12)) * 1000;
+
+            // 3. Determine Dominant Acoustic Frequency Mode (Hz)
+            if (state.phi <= 0.51) {
+                // Near Lean Blowout (LBO): Bulk / Helmholtz low-frequency Rumble (25 - 75 Hz)
+                state.modeType = 'RUMBLE';
+                state.dominantFreq = Math.round(32 + (state.phi - 0.45) * 450 + (state.pr - 8) * 0.8);
+            } else if (h2Frac > 0.42 || (h2Frac > 0.25 && state.phi > 0.72)) {
+                // High Hydrogen / High Flame Speed: Transverse/Azimuthal Screech (1100 - 2800 Hz)
+                state.modeType = 'SCREECH';
+                state.dominantFreq = Math.round(1150 + h2Frac * 1450 + (state.pr - 10) * 18);
+            } else {
+                // Standard Lean Premixed Axial Longitudinal Mode: Humming (140 - 420 Hz)
+                state.modeType = 'HUMMING';
+                state.dominantFreq = Math.round(165 + (state.pr - 8) * 6.5 + (state.lhv - 40) * 0.9);
+            }
+
+            // 4. Phase Lag θ between p'(t) and q'(t) -> Rayleigh Criterion!
+            // θ = 2π * f * τ + pilot phase shift
+            // Pilot flame stabilizes combustion by shifting phase out of resonance (> 90 deg)
+            const periodMs = 1000 / Math.max(20, state.dominantFreq);
+            const rawCycles = (state.tauMs / periodMs) % 1.0;
+            let rawPhaseDeg = rawCycles * 360;
+            if (rawPhaseDeg > 180) rawPhaseDeg = 360 - rawPhaseDeg;
+
+            // Lean blowout & high H2 naturally lock into constructive phase (θ < 65°) unless damped by Pilot!
+            let instabilityLock = 0;
+            if (state.phi < 0.52) instabilityLock += (0.52 - state.phi) * 950; // LBO instability
+            if (h2Frac > 0.30) instabilityLock += (h2Frac - 0.30) * 110;       // H2 screech coupling
+            if (state.phi > 0.64 && state.phi < 0.82 && state.pilotPct < 15) {
+                instabilityLock += (15 - state.pilotPct) * 3.8;                // Unpiloted lean-premixed humming
+            }
+
+            // Pilot split pushes phase angle toward 115°-145° (damped regime)
+            const pilotPhaseShift = state.pilotPct * 2.4;
+            let effectivePhase = rawPhaseDeg - instabilityLock + pilotPhaseShift;
+            effectivePhase = Math.max(8, Math.min(168, effectivePhase));
+            state.phaseDeg = Math.round(effectivePhase);
+
+            // 5. Rayleigh Index R = cos(θ) * gain - damping
+            const phaseRad = (state.phaseDeg * Math.PI) / 180;
+            const thermoGain = Math.cos(phaseRad) * (1.15 + (state.lhv / 60) * 0.35) * (state.pr / 16);
+            const dampingLoss = (state.dampingPct / 100) * 0.72 + (state.pilotPct / 40) * 0.48;
+
+            state.rayleighIndex = thermoGain - dampingLoss;
+
+            // Decay impulse energy smoothly
+            if (state.impulseEnergy > 0.001) {
+                const decayRate = state.rayleighIndex > 0 ? 0.35 : 1.65;
+                state.impulseEnergy = Math.max(0, state.impulseEnergy - dt * decayRate);
+            }
+
+            // 6. Limit Cycle Oscillation (LCO) Pressure Amplitude p'_rms (kPa)
+            let targetPRms = 0.8 + (state.ma / 120) * 0.7; // Background turbulent combustion noise
+            if (state.rayleighIndex > 0) {
+                // Positive Rayleigh index drives Limit Cycle Oscillation!
+                const lcoGrowth = Math.pow(state.rayleighIndex, 1.25) * 26.0 * (state.pr / 18);
+                targetPRms += lcoGrowth;
+            }
+            targetPRms += state.impulseEnergy * 18.0;
+            targetPRms = Math.min(42.0, targetPRms);
+
+            // Smooth dynamic response of acoustic amplitude
+            state.pRmsKpa += (targetPRms - state.pRmsKpa) * Math.min(1, dt * 4.5);
+
+            // Convert kPa RMS to Sound Pressure Level (dB ref 20 µPa)
+            state.splDb = 20 * Math.log10((state.pRmsKpa * 1000) / 0.00002);
+
+            // 7. Flashback Risk (High H2 flame speed > incoming flow velocity at nozzle)
+            const flashbackRatio = (state.flameSpeedMs * 16.5) / Math.max(10, bulkVelocity);
+            state.flashbackRisk = Math.min(100, Math.max(0, Math.round((flashbackRatio - 0.55) * 140)));
+
+            // 8. Turbine Thermodynamic & Structural Impact Calculations
+            // Turbine Inlet Temperature (TIT)
+            const baseT2 = 288 * Math.pow(state.pr, 0.285 / 0.87);
+            const deltaTComb = state.phi * (state.lhv / 50) * 1480;
+            state.titCelsius = Math.round((baseT2 - 273.15) + deltaTComb * 0.78);
+
+            // Net Power (degrades slightly during severe acoustic oscillation due to flow loss)
+            const acousticPenalty = Math.max(0.86, 1.0 - (state.pRmsKpa / 180));
+            state.netPowerMW = Math.max(0, ((state.ma * 1.15 * (state.titCelsius + 273) * 0.00042) * (1 - 1 / Math.pow(state.pr, 0.25)) * acousticPenalty));
+
+            // NOx Emissions (driven by TIT and Pilot diffusion flame percentage!)
+            const thermalNox = Math.max(0, (state.titCelsius - 1150) * 0.045);
+            const pilotNox = state.pilotPct * 1.35;
+            const h2NoxBoost = h2Frac * 12;
+            state.noxPpm = Math.round(6 + thermalNox + pilotNox + h2NoxBoost);
+
+            // Mechanical High-Cycle Fatigue (HCF) Stress on Liner & Turbine Blades
+            const freqStressMultiplier = state.modeType === 'SCREECH' ? 1.45 : (state.modeType === 'HUMMING' ? 1.15 : 0.95);
+            state.hcfStressPct = Math.min(100, Math.round((state.pRmsKpa / 24) * 85 * freqStressMultiplier + state.flashbackRisk * 0.25));
+            state.bladeVibPct = Math.min(100, Math.round((state.pRmsKpa / 26) * 78 * (state.modeType === 'SCREECH' ? 1.55 : 1.0)));
+
+            // 9. Determine Overall Operational Status
+            if (state.flashbackRisk >= 75) {
+                state.status = 'FLASHBACK';
+            } else if (state.pRmsKpa >= 5.5) {
+                state.status = state.modeType; // RUMBLE, HUMMING, or SCREECH
+            } else {
+                state.status = 'STABLE';
+            }
+
+            updateHUD();
+        }
+
+        // ==========================================
+        // 2. HUD, WAVEFORM & FFT SPECTRUM RENDERING
+        // ==========================================
+        function updateHUD() {
+            document.getElementById('freq-badge').textContent = `${state.dominantFreq} Hz (${state.modeType})`;
+
+            const pEl = document.getElementById('tele-prms');
+            pEl.textContent = `${state.pRmsKpa.toFixed(1)} kPa`;
+            pEl.className = `text-sm font-mono font-bold mt-0.5 ${state.pRmsKpa >= 12 ? 'text-rose-400' : (state.pRmsKpa >= 5.5 ? 'text-amber-400' : 'text-emerald-400')}`;
+            document.getElementById('tele-spl').textContent = `${state.splDb.toFixed(1)} dB`;
+
+            const phaseEl = document.getElementById('tele-phase');
+            phaseEl.textContent = `${state.phaseDeg}°`;
+            phaseEl.className = `text-sm font-mono font-bold mt-0.5 ${state.phaseDeg < 90 ? 'text-rose-400' : 'text-sky-400'}`;
+            document.getElementById('tele-tau').textContent = `τ = ${state.tauMs.toFixed(2)} ms`;
+
+            const rayEl = document.getElementById('tele-rayleigh');
+            const rayStateEl = document.getElementById('tele-rayleigh-state');
+            rayEl.textContent = (state.rayleighIndex >= 0 ? '+' : '') + state.rayleighIndex.toFixed(2);
+            if (state.rayleighIndex > 0) {
+                rayEl.className = 'text-sm font-mono font-bold text-rose-400 mt-0.5';
+                rayStateEl.textContent = 'Amplified (R>0)';
+                rayStateEl.className = 'text-[10px] text-rose-400 font-mono';
+            } else {
+                rayEl.className = 'text-sm font-mono font-bold text-emerald-400 mt-0.5';
+                rayStateEl.textContent = 'Damped (R<0)';
+                rayStateEl.className = 'text-[10px] text-emerald-500 font-mono';
+            }
+
+            const phaseRelEl = document.getElementById('phase-relation-label');
+            if (state.phaseDeg < 90) {
+                phaseRelEl.textContent = `In-Phase Coupling (θ=${state.phaseDeg}° < 90°)`;
+                phaseRelEl.className = 'font-mono text-rose-400 font-semibold';
+            } else {
+                phaseRelEl.textContent = `Out-of-Phase (θ=${state.phaseDeg}° > 90°)`;
+                phaseRelEl.className = 'font-mono text-emerald-400';
+            }
+
+            document.getElementById('mode-label').textContent = `Mode: ${state.modeType} (${state.dominantFreq} Hz)`;
+
+            // HCF & Blade Vibration Bars
+            document.getElementById('val-hcf').textContent = `${state.hcfStressPct} %`;
+            const barHcf = document.getElementById('bar-hcf');
+            barHcf.style.width = `${state.hcfStressPct}%`;
+            barHcf.className = `h-full transition-all duration-150 ${state.hcfStressPct > 70 ? 'bg-rose-500' : (state.hcfStressPct > 40 ? 'bg-amber-400' : 'bg-emerald-400')}`;
+
+            document.getElementById('val-blade-vib').textContent = `${state.bladeVibPct} %`;
+            const barBlade = document.getElementById('bar-blade-vib');
+            barBlade.style.width = `${state.bladeVibPct}%`;
+            barBlade.className = `h-full transition-all duration-150 ${state.bladeVibPct > 70 ? 'bg-rose-500' : (state.bladeVibPct > 40 ? 'bg-amber-400' : 'bg-sky-400')}`;
+
+            document.getElementById('tele-tit').textContent = `${state.titCelsius.toLocaleString('id-ID')} °C`;
+            document.getElementById('tele-power').textContent = `${state.netPowerMW.toFixed(1)} MW`;
+            document.getElementById('tele-nox').textContent = `${state.noxPpm} ppm`;
+
+            // Status Pill & Impact Explanation
+            const pill = document.getElementById('status-pill');
+            const dot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            const hcfBadge = document.getElementById('hcf-risk-badge');
+            const impactCard = document.getElementById('impact-card');
+            const impactExp = document.getElementById('impact-explanation');
+
+            if (state.status === 'FLASHBACK') {
+                pill.className = 'glass-panel px-4 py-1.5 rounded-full flex items-center gap-2 border border-rose-500 bg-rose-950/90 alarm-box';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                statusText.className = 'text-xs font-bold text-rose-200 tracking-wide';
+                statusText.textContent = `🚨 FLASHBACK WARNING — KECEPATAN API H₂ (${state.flameSpeedMs.toFixed(2)} m/s) MERAMBAT MASUK KE NOZZLE!`;
+                hcfBadge.textContent = 'KRITIS: MELTING';
+                hcfBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-300 font-bold';
+                impactCard.className = 'bg-rose-950/40 p-3 rounded-xl border border-rose-500/60 space-y-2';
+                impactExp.innerHTML = `<strong class="text-rose-300">Bahaya Flashback H₂:</strong> Kadar Hidrogen tinggi mempercepat laju rambat nyala api melampaui kecepatan aliran udara keluar nozzle. Api masuk ke dalam <em>premixer/nozzle</em> dan dapat melelehkan ujung injektor dalam hitungan detik!`;
+            } else if (state.status === 'SCREECH') {
+                pill.className = 'glass-panel px-4 py-1.5 rounded-full flex items-center gap-2 border border-rose-500 bg-rose-950/90 alarm-box';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                statusText.className = 'text-xs font-bold text-rose-200 tracking-wide';
+                statusText.textContent = `🔊 HIGH-FREQ SCREECH (${state.dominantFreq} Hz | ${state.pRmsKpa.toFixed(1)} kPa) — RESONANSI SUDU TURBIN!`;
+                hcfBadge.textContent = 'HCF Risk: EKSTREM';
+                hcfBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-300 font-bold';
+                impactCard.className = 'bg-rose-950/35 p-3 rounded-xl border border-rose-500/50 space-y-2';
+                impactExp.innerHTML = `<strong class="text-rose-300">Instabilitas Screech (${state.dominantFreq} Hz):</strong> Gelombang akustik transversal/azimutal berfrekuensi tinggi beresonansi dengan frekuensi natural <strong>Nozzle Guide Vanes (NGV)</strong> dan sudu turbin, memicu keretakan cepat akibat <em>High-Cycle Fatigue (HCF)</em> serta perpindahan panas konvektif ekstrem ke dinding liner.`;
+            } else if (state.status === 'HUMMING') {
+                pill.className = 'glass-panel px-4 py-1.5 rounded-full flex items-center gap-2 border border-amber-500 bg-amber-950/85';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+                statusText.className = 'text-xs font-bold text-amber-200 tracking-wide';
+                statusText.textContent = `⚠️ COMBUSTION HUMMING (${state.dominantFreq} Hz | ${state.pRmsKpa.toFixed(1)} kPa) — LIMIT CYCLE OSCILLATION`;
+                hcfBadge.textContent = 'HCF Risk: TINGGI';
+                hcfBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold';
+                impactCard.className = 'bg-amber-950/30 p-3 rounded-xl border border-amber-500/40 space-y-2';
+                impactExp.innerHTML = `<strong class="text-amber-300">Axial Humming (${state.dominantFreq} Hz):</strong> Fluktuasi panas <span class="font-mono">q'</span> sefase dengan gelombang tekanan aksial <span class="font-mono">p'</span> (<span class="font-mono">R &gt; 0</span>). Getaran longitudinal kuat mengguncang <em>combustor liner</em>, baut flensa, dan menyebabkan keausan gesek (<em>fretting wear</em>) pada dudukan fuel nozzle. <strong>Solusi:</strong> Naikkan <em>Pilot Fuel Split</em>.`;
+            } else if (state.status === 'RUMBLE') {
+                pill.className = 'glass-panel px-4 py-1.5 rounded-full flex items-center gap-2 border border-sky-400 bg-sky-950/85';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse';
+                statusText.className = 'text-xs font-bold text-sky-200 tracking-wide';
+                statusText.textContent = `🌊 LOW-FREQ RUMBLE (${state.dominantFreq} Hz | ${state.pRmsKpa.toFixed(1)} kPa) — RISIKO LEAN BLOWOUT (LBO)`;
+                hcfBadge.textContent = 'HCF Risk: SEDANG';
+                hcfBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 font-bold';
+                impactCard.className = 'bg-sky-950/30 p-3 rounded-xl border border-sky-500/40 space-y-2';
+                impactExp.innerHTML = `<strong class="text-sky-300">Combustion Rumble (${state.dominantFreq} Hz):</strong> Campuran terlalu kurus (<span class="font-mono">φ = ${state.phi.toFixed(2)}</span>) menyebabkan pemadaman dan penyalaan ulang berulang (<em>local extinction/re-ignition</em>). Memicu pulsasi tekanan berfrekuensi rendah pada casing dan fluktuasi torsi poros turbin.`;
+            } else {
+                pill.className = 'glass-panel px-4 py-1.5 rounded-full flex items-center gap-2 border border-emerald-500/40';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+                statusText.className = 'text-xs font-bold text-emerald-300 tracking-wide';
+                statusText.textContent = 'STABLE COMBUSTION — OSILASI TEREDAM (RAYLEIGH R < 0)';
+                hcfBadge.textContent = 'HCF Risk: RENDAH';
+                hcfBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+                impactCard.className = 'bg-slate-900/80 p-3 rounded-xl border border-slate-700 space-y-2';
+                impactExp.innerHTML = `<strong>Kondisi Stabil:</strong> Fluktuasi pelepasan panas <span class="font-mono text-amber-300">q'(t)</span> berada di luar fase (<span class="font-mono">θ = ${state.phaseDeg}°</span>) terhadap gelombang tekanan akustik <span class="font-mono text-rose-300">p'(t)</span>. Energi akustik terdisipasi secara alami; liner ruang bakar dan sudu turbin beroperasi aman.`;
+            }
+        }
+
+        function drawWaveformsAndFFT(timeSec) {
+            // 1. Time-Series Waveform Canvas: p'(t) vs q'(t)
+            const wCanvas = document.getElementById('waveform-canvas');
+            if (wCanvas) {
+                const dpr = window.devicePixelRatio || 1;
+                const rect = wCanvas.getBoundingClientRect();
+                if (wCanvas.width !== rect.width * dpr) {
+                    wCanvas.width = rect.width * dpr;
+                    wCanvas.height = rect.height * dpr;
+                }
+                const ctx = wCanvas.getContext('2d');
+                ctx.save();
+                ctx.scale(dpr, dpr);
+                const w = rect.width;
+                const h = rect.height;
+                ctx.clearRect(0, 0, w, h);
+
+                // Center zero line
+                ctx.strokeStyle = 'rgba(71, 85, 105, 0.45)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, h / 2);
+                ctx.lineTo(w, h / 2);
+                ctx.stroke();
+
+                const visualFreq = Math.min(8, Math.max(1.8, state.dominantFreq / 65));
+                const ampNorm = Math.min(0.88, 0.12 + (state.pRmsKpa / 24) * 0.76);
+                const phaseRad = (state.phaseDeg * Math.PI) / 180;
+
+                // Draw Pressure Wave p'(t) (Rose)
+                ctx.beginPath();
+                for (let x = 0; x <= w; x += 2) {
+                    const t = (x / w) * Math.PI * 2 * visualFreq - timeSec * 10;
+                    const harmonic = Math.sin(t * 2) * 0.14 * (state.pRmsKpa / 20);
+                    const y = (h / 2) - (Math.sin(t) + harmonic) * (h * 0.42) * ampNorm;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = '#fb7185';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Draw Heat Release Fluctuation q'(t) shifted by phaseDeg (Amber)
+                ctx.beginPath();
+                for (let x = 0; x <= w; x += 2) {
+                    const t = (x / w) * Math.PI * 2 * visualFreq - timeSec * 10 - phaseRad;
+                    const y = (h / 2) - Math.sin(t) * (h * 0.36) * ampNorm;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([4, 2]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            }
+
+            // 2. FFT Power Spectral Density Canvas (dB vs Frequency)
+            const fCanvas = document.getElementById('fft-canvas');
+            if (fCanvas) {
+                const dpr = window.devicePixelRatio || 1;
+                const rect = fCanvas.getBoundingClientRect();
+                if (fCanvas.width !== rect.width * dpr) {
+                    fCanvas.width = rect.width * dpr;
+                    fCanvas.height = rect.height * dpr;
+                }
+                const ctx = fCanvas.getContext('2d');
+                ctx.save();
+                ctx.scale(dpr, dpr);
+                const w = rect.width;
+                const h = rect.height;
+                ctx.clearRect(0, 0, w, h);
+
+                // Trip Alarm Threshold Line (~168 dB / 5.5 kPa)
+                const tripY = h * 0.34;
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(0, tripY);
+                ctx.lineTo(w, tripY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(251, 113, 133, 0.8)';
+                ctx.font = '9px JetBrains Mono';
+                ctx.fillText('TRIP LIMIT (168 dB)', w - 98, tripY - 3);
+
+                // Map frequency logarithmically (10 Hz to 3000 Hz)
+                const mapFreqX = (f) => {
+                    const minLog = Math.log10(10);
+                    const maxLog = Math.log10(3000);
+                    return ((Math.log10(Math.max(10, f)) - minLog) / (maxLog - minLog)) * (w - 16) + 8;
+                };
+
+                const peakX = mapFreqX(state.dominantFreq);
+                const harmonic2X = mapFreqX(Math.min(2950, state.dominantFreq * 2));
+                const peakHeight = Math.min(h - 10, (0.22 + (state.pRmsKpa / 22) * 0.72) * h);
+
+                ctx.beginPath();
+                ctx.moveTo(0, h - 6);
+                for (let x = 0; x <= w; x += 2) {
+                    // Turbulent broadband noise floor
+                    const noise = (Math.sin(x * 0.37 + timeSec * 19) * 0.5 + 0.5) * 8 + 10;
+                    // Primary resonant peak (Lorentzian/Gaussian spike)
+                    const dist1 = Math.abs(x - peakX);
+                    const spike1 = peakHeight * Math.exp(-(dist1 * dist1) / 36);
+                    // 2nd Harmonic spike during Limit Cycle Oscillation
+                    const dist2 = Math.abs(x - harmonic2X);
+                    const spike2 = (peakHeight * 0.42) * Math.exp(-(dist2 * dist2) / 28);
+
+                    const y = Math.max(6, h - (noise + spike1 + spike2));
+                    ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = state.pRmsKpa >= 5.5 ? '#fb7185' : '#38bdf8';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                // Peak Frequency Callout Dot
+                ctx.beginPath();
+                ctx.arc(peakX, Math.max(8, h - (14 + peakHeight)), 3, 0, Math.PI * 2);
+                ctx.fillStyle = state.pRmsKpa >= 5.5 ? '#f43f5e' : '#38bdf8';
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // 3. THREE.JS 3D GAS TURBINE & STANDING WAVES
+        // ==========================================
+        let scene, camera, renderer, controls;
+        let compressorRotorGroup, turbineRotorGroup, shaftMesh;
+        let outerCasingGroup, combustorLinerGroup, combustorInnerLiner;
+        let flameCoreMesh, flameOuterMesh, pilotFlameMesh, fuelNozzleGroup;
+        let ngvGroup, ngvRingMaterial, turbineBladeMaterial, linerMaterial;
+        let acousticWaveRings = [];
+        let particleSystem, particlePositions, particleColors, particleData;
+        const PARTICLE_COUNT = 2600;
+
+        // Default camera focused directly on Combustion Chamber Cutaway!
+        let targetCamPos = new THREE.Vector3(-0.1, 1.45, 4.7);
+        let targetLookAt = new THREE.Vector3(-0.05, 0.0, 0.0);
+        let isTransitioningCam = false;
+
+        const hotspots = [
+            {
+                id: 'hs-nozzle',
+                title: '1. Fuel Nozzle & Pilot Injector',
+                pos: new THREE.Vector3(-1.38, 1.15, 0),
+                color: 'bg-emerald-400',
+                desc: 'Injektor utama (Lean Premixed) & Pilot Flame. Menambah porsi Pilot menggeser fase q\' terhadap p\' sehingga meredam instabilitas.'
+            },
+            {
+                id: 'hs-flame',
+                title: '2. Unsteady Flame Zone q\'(t)',
+                pos: new THREE.Vector3(-0.35, 1.18, 0),
+                color: 'bg-amber-400',
+                desc: 'Zona pelepasan panas berdenyut. Jika sefase dengan tekanan akustik (Rayleigh R > 0), amplitudo getaran melonjak.'
+            },
+            {
+                id: 'hs-wave',
+                title: '3. Standing Acoustic Wave p\'(x,t)',
+                pos: new THREE.Vector3(0.75, 1.38, 0),
+                color: 'bg-rose-500',
+                desc: 'Gelombang tekanan berdiri di dalam rongga ruang bakar (Merah = Kompresi +p\', Biru = Rarefaksi -p\').'
+            },
+            {
+                id: 'hs-ngv',
+                title: '4. NGV & Sudu Turbin (HCF Zone)',
+                pos: new THREE.Vector3(2.35, 1.25, 0),
+                color: 'bg-purple-400',
+                desc: 'Sudu pengarah & rotor turbin yang menerima gelombang tekanan akustik & fluktuasi suhu secara langsung.'
+            }
+        ];
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x060913);
+            scene.fog = new THREE.FogExp2(0x060913, 0.025);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.copy(targetCamPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.25;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 2.2;
+            controls.maxDistance = 22;
+            controls.target.copy(targetLookAt);
+            controls.addEventListener('start', () => { isTransitioningCam = false; });
+
+            const ambientLight = new THREE.AmbientLight(0x334155, 1.2);
+            scene.add(ambientLight);
+
+            const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.8);
+            keyLight.position.set(5, 10, 8);
+            scene.add(keyLight);
+
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
+            rimLight.position.set(-8, -6, -8);
+            scene.add(rimLight);
+
+            const combustorLight = new THREE.PointLight(0xff6b00, 4.0, 9);
+            combustorLight.position.set(0.1, 0, 0);
+            combustorLight.name = 'combustorLight';
+            scene.add(combustorLight);
+
+            const gridHelper = new THREE.GridHelper(32, 32, 0x1e293b, 0x0f172a);
+            gridHelper.position.y = -3.2;
+            scene.add(gridHelper);
+
+            buildGasTurbineGeometry();
+            buildAcousticWaveVisuals();
+            initFlowParticles();
+            createHotspotDOM();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function buildGasTurbineGeometry() {
+            const titaniumMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8, metalness: 0.85, roughness: 0.25, side: THREE.DoubleSide
+            });
+            const darkSteelMat = new THREE.MeshStandardMaterial({
+                color: 0x334155, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide
+            });
+            const casingCutMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b, metalness: 0.7, roughness: 0.4, transparent: true, opacity: 0.85, side: THREE.DoubleSide
+            });
+
+            const cutStart = Math.PI * 0.78;
+            const cutLength = Math.PI * 1.22;
+
+            // Central Rotor Shaft
+            const shaftGeo = new THREE.CylinderGeometry(0.32, 0.32, 10.6, 32);
+            shaftGeo.rotateZ(Math.PI / 2);
+            shaftMesh = new THREE.Mesh(shaftGeo, titaniumMat);
+            shaftMesh.position.x = -1.0;
+            scene.add(shaftMesh);
+
+            // Nose Cone
+            const coneGeo = new THREE.ConeGeometry(0.45, 1.1, 32);
+            coneGeo.rotateZ(Math.PI / 2);
+            const noseCone = new THREE.Mesh(coneGeo, titaniumMat);
+            noseCone.position.x = -6.75;
+            scene.add(noseCone);
+
+            // Axial Compressor (8 stages)
+            compressorRotorGroup = new THREE.Group();
+            const compStages = 8;
+            for (let i = 0; i < compStages; i++) {
+                const progress = i / (compStages - 1);
+                const xPos = -5.7 + i * 0.46;
+                const outerR = 1.65 - progress * 0.48;
+                const hubR = 0.45 + progress * 0.15;
+
+                const discGeo = new THREE.CylinderGeometry(hubR, hubR, 0.22, 24);
+                discGeo.rotateZ(Math.PI / 2);
+                const disc = new THREE.Mesh(discGeo, darkSteelMat);
+                disc.position.x = xPos;
+                compressorRotorGroup.add(disc);
+
+                const bladeCount = 22 - Math.floor(i * 0.8);
+                const bladeLen = outerR - hubR;
+                const bladeGeo = new THREE.BoxGeometry(0.05, bladeLen, 0.16);
+                for (let b = 0; b < bladeCount; b++) {
+                    const angle = (b / bladeCount) * Math.PI * 2;
+                    const blade = new THREE.Mesh(bladeGeo, titaniumMat);
+                    blade.position.set(xPos, Math.cos(angle) * (hubR + bladeLen * 0.5), Math.sin(angle) * (hubR + bladeLen * 0.5));
+                    blade.rotation.x = angle;
+                    blade.rotation.y = 0.45;
+                    compressorRotorGroup.add(blade);
+                }
+            }
+            scene.add(compressorRotorGroup);
+
+            // Combustion Chamber Liner (Vibrates physically during high acoustic instability!)
+            combustorLinerGroup = new THREE.Group();
+            linerMaterial = new THREE.MeshStandardMaterial({
+                color: 0x475569, emissive: 0xff4500, emissiveIntensity: 0.22, metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide
+            });
+
+            const linerOuterGeo = new THREE.CylinderGeometry(1.18, 1.38, 3.4, 40, 1, true, cutStart, cutLength);
+            linerOuterGeo.rotateZ(Math.PI / 2);
+            const linerOuter = new THREE.Mesh(linerOuterGeo, linerMaterial);
+            linerOuter.position.x = 0.15;
+            combustorLinerGroup.add(linerOuter);
+
+            const linerInnerGeo = new THREE.CylinderGeometry(0.68, 0.62, 3.4, 32, 1, true);
+            linerInnerGeo.rotateZ(Math.PI / 2);
+            combustorInnerLiner = new THREE.Mesh(linerInnerGeo, linerMaterial);
+            combustorInnerLiner.position.x = 0.15;
+            combustorLinerGroup.add(combustorInnerLiner);
+
+            // Dilution & Cooling Holes
+            const holeRingX = [-0.55, 0.25, 1.05];
+            const holeRadii = [0.055, 0.075, 0.095];
+            holeRingX.forEach((hx, idx) => {
+                const rHole = holeRadii[idx];
+                const holeGeo = new THREE.RingGeometry(rHole, rHole + 0.025, 16);
+                const holeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+                for (let a = 0; a < 14; a++) {
+                    const ang = (a / 14) * Math.PI * 2;
+                    if (ang > 0.2 && ang < 2.6) continue;
+                    const linerR = 1.32 - ((hx + 1.55) / 3.4) * 0.18;
+                    const ring = new THREE.Mesh(holeGeo, holeMat);
+                    ring.position.set(hx, Math.cos(ang) * linerR, Math.sin(ang) * linerR);
+                    ring.lookAt(hx, 0, 0);
+                    combustorLinerGroup.add(ring);
+                }
+            });
+            scene.add(combustorLinerGroup);
+
+            // Fuel Nozzles & Swirlers (Vibrates at high frequency during Screech / Flashback)
+            fuelNozzleGroup = new THREE.Group();
+            const nozzleCount = 8;
+            const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.45, metalness: 0.8, roughness: 0.2 });
+            const swirlMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.3 });
+
+            for (let n = 0; n < nozzleCount; n++) {
+                const ang = (n / nozzleCount) * Math.PI * 2;
+                if (ang > 0.7 && ang < 2.1) continue;
+                const ny = Math.cos(ang) * 0.98;
+                const nz = Math.sin(ang) * 0.98;
+
+                const stemGeo = new THREE.CylinderGeometry(0.045, 0.065, 0.48, 12);
+                stemGeo.rotateZ(Math.PI / 2);
+                const stem = new THREE.Mesh(stemGeo, nozzleMat);
+                stem.position.set(-1.55, ny, nz);
+                fuelNozzleGroup.add(stem);
+
+                const collarGeo = new THREE.TorusGeometry(0.14, 0.025, 10, 20);
+                collarGeo.rotateY(Math.PI / 2);
+                const collar = new THREE.Mesh(collarGeo, swirlMat);
+                collar.position.set(-1.35, ny, nz);
+                fuelNozzleGroup.add(collar);
+            }
+            scene.add(fuelNozzleGroup);
+
+            // 1. Main Lean-Premixed Pulsating Flame Cone (Blue-Cyan to Amber)
+            const flameCoreGeo = new THREE.CylinderGeometry(0.95, 0.76, 2.55, 32, 1, true, cutStart, cutLength);
+            flameCoreGeo.rotateZ(Math.PI / 2);
+            const flameCoreMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+            });
+            flameCoreMesh = new THREE.Mesh(flameCoreGeo, flameCoreMat);
+            flameCoreMesh.position.x = -0.05;
+            scene.add(flameCoreMesh);
+
+            // 2. Outer Flame Envelope
+            const flameOuterGeo = new THREE.CylinderGeometry(1.12, 0.85, 2.9, 32, 1, true, cutStart, cutLength);
+            flameOuterGeo.rotateZ(Math.PI / 2);
+            const flameOuterMat = new THREE.MeshBasicMaterial({
+                color: 0xf97316, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+            });
+            flameOuterMesh = new THREE.Mesh(flameOuterGeo, flameOuterMat);
+            flameOuterMesh.position.x = 0.15;
+            scene.add(flameOuterMesh);
+
+            // 3. Pilot Stabilizer Diffusion Flame Core (Bright Orange-Gold anchor near nozzles)
+            const pilotGeo = new THREE.CylinderGeometry(0.88, 0.82, 0.85, 28, 1, true, cutStart, cutLength);
+            pilotGeo.rotateZ(Math.PI / 2);
+            const pilotMat = new THREE.MeshBasicMaterial({
+                color: 0xffaa00, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+            });
+            pilotFlameMesh = new THREE.Mesh(pilotGeo, pilotMat);
+            pilotFlameMesh.position.x = -0.95;
+            scene.add(pilotFlameMesh);
+
+            // Nozzle Guide Vanes (NGV) & Turbine Rotor Blades
+            ngvGroup = new THREE.Group();
+            ngvRingMaterial = new THREE.MeshStandardMaterial({
+                color: 0x64748b, emissive: 0xff2200, emissiveIntensity: 0.3, metalness: 0.75, roughness: 0.3
+            });
+            turbineBladeMaterial = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8, emissive: 0xff3300, emissiveIntensity: 0.2, metalness: 0.8, roughness: 0.25
+            });
+
+            const ngvGeo = new THREE.BoxGeometry(0.08, 0.58, 0.22);
+            for (let g = 0; g < 24; g++) {
+                const ang = (g / 24) * Math.PI * 2;
+                if (ang > 0.3 && ang < 2.5) continue;
+                const ngv = new THREE.Mesh(ngvGeo, ngvRingMaterial);
+                ngv.position.set(2.05, Math.cos(ang) * 0.92, Math.sin(ang) * 0.92);
+                ngv.rotation.x = ang;
+                ngv.rotation.y = -0.55;
+                ngvGroup.add(ngv);
+            }
+            scene.add(ngvGroup);
+
+            turbineRotorGroup = new THREE.Group();
+            for (let t = 0; t < 3; t++) {
+                const xPos = 2.45 + t * 0.65;
+                const outerR = 1.25 + t * 0.22;
+                const hubR = 0.58 - t * 0.05;
+                const bladeLen = outerR - hubR;
+
+                const discGeo = new THREE.CylinderGeometry(hubR, hubR, 0.25, 24);
+                discGeo.rotateZ(Math.PI / 2);
+                const disc = new THREE.Mesh(discGeo, darkSteelMat);
+                disc.position.x = xPos;
+                turbineRotorGroup.add(disc);
+
+                const bGeo = new THREE.BoxGeometry(0.07, bladeLen, 0.22);
+                for (let b = 0; b < 26; b++) {
+                    const ang = (b / 26) * Math.PI * 2;
+                    const blade = new THREE.Mesh(bGeo, turbineBladeMaterial);
+                    blade.position.set(xPos, Math.cos(ang) * (hubR + bladeLen * 0.5), Math.sin(ang) * (hubR + bladeLen * 0.5));
+                    blade.rotation.x = ang;
+                    blade.rotation.y = 0.52;
+                    turbineRotorGroup.add(blade);
+                }
+            }
+            scene.add(turbineRotorGroup);
+
+            // Outer Engine Casing
+            outerCasingGroup = new THREE.Group();
+            const addCasingPart = (rTop, rBot, len, x) => {
+                const geo = new THREE.CylinderGeometry(rTop, rBot, len, 40, 1, true, cutStart, cutLength);
+                geo.rotateZ(Math.PI / 2);
+                const mesh = new THREE.Mesh(geo, casingCutMat);
+                mesh.position.x = x;
+                outerCasingGroup.add(mesh);
+            };
+            addCasingPart(1.72, 1.95, 1.1, -6.45);
+            addCasingPart(1.22, 1.72, 3.8, -4.0);
+            addCasingPart(1.58, 1.58, 3.9, -0.15);
+            addCasingPart(1.95, 1.32, 3.6, 3.6);
+
+            const exConeGeo = new THREE.ConeGeometry(0.55, 2.2, 32);
+            exConeGeo.rotateZ(-Math.PI / 2);
+            const exCone = new THREE.Mesh(exConeGeo, darkSteelMat);
+            exCone.position.x = 5.1;
+            outerCasingGroup.add(exCone);
+            scene.add(outerCasingGroup);
+        }
+
+        // ==========================================
+        // 4. 3D STANDING ACOUSTIC PRESSURE WAVES p'(x,t)
+        // ==========================================
+        function buildAcousticWaveVisuals() {
+            // Create 18 glowing acoustic pressure wave rings inside the combustor annulus
+            const ringCount = 18;
+            for (let i = 0; i < ringCount; i++) {
+                const normX = i / (ringCount - 1); // 0 to 1 from nozzle (-1.3) to NGV (+1.85)
+                const xPos = -1.3 + normX * 3.15;
+                const radius = 1.02 - normX * 0.08;
+
+                const torusGeo = new THREE.TorusGeometry(radius, 0.028, 12, 48);
+                torusGeo.rotateY(Math.PI / 2);
+                const torusMat = new THREE.MeshBasicMaterial({
+                    color: 0xf43f5e,
+                    transparent: true,
+                    opacity: 0.35,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const mesh = new THREE.Mesh(torusGeo, torusMat);
+                mesh.position.x = xPos;
+                mesh.userData = { baseX: xPos, normX: normX };
+                scene.add(mesh);
+                acousticWaveRings.push(mesh);
+            }
+        }
+
+        function initFlowParticles() {
+            const geometry = new THREE.BufferGeometry();
+            particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+            particleColors = new Float32Array(PARTICLE_COUNT * 3);
+            particleData = [];
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const isFuel = i > PARTICLE_COUNT * 0.80;
+                const x = isFuel ? -1.42 + Math.random() * 2.6 : -7.2 + Math.random() * 14.0;
+                particleData.push({
+                    x: x,
+                    angle: Math.random() * Math.PI * 2,
+                    radiusNorm: Math.random(),
+                    isFuel: isFuel,
+                    isDilution: !isFuel && (i % 3 !== 0),
+                    speedOffset: 0.85 + Math.random() * 0.35
+                });
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.082,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+        }
+
+        function update3DDynamics(dt, timeSec) {
+            // 1. Rotor Shaft Rotation
+            const angularVel = 0.32 + (state.ma / 120) * 0.15;
+            compressorRotorGroup.rotation.x += angularVel * dt * 60;
+            turbineRotorGroup.rotation.x += angularVel * dt * 60;
+            shaftMesh.rotation.x += angularVel * dt * 60;
+
+            // Visual oscillation frequency (slowed down slightly so human eyes can clearly see the wave phase!)
+            const visualOmega = state.modeType === 'RUMBLE' ? 14.0 : (state.modeType === 'SCREECH' ? 46.0 : 26.0);
+            const ampNorm = Math.min(1.0, state.pRmsKpa / 22.0);
+            const pWave = Math.sin(timeSec * visualOmega);
+            const phaseRad = (state.phaseDeg * Math.PI) / 180;
+            const qWave = Math.sin(timeSec * visualOmega - phaseRad);
+
+            // 2. Structural Vibration (Micro-Shaking & HCF Displacement) on Combustor Liner, Nozzles & NGV!
+            const shakeAmp = ampNorm * 0.042;
+            const highFreqJitter = state.modeType === 'SCREECH' ? Math.sin(timeSec * 85) * shakeAmp * 1.4 : 0;
+
+            combustorLinerGroup.position.x = pWave * shakeAmp;
+            combustorLinerGroup.position.y = Math.cos(timeSec * visualOmega * 1.3) * shakeAmp * 0.6 + highFreqJitter;
+
+            fuelNozzleGroup.position.x = -pWave * shakeAmp * 0.85;
+            fuelNozzleGroup.position.y = highFreqJitter * 1.2;
+
+            ngvGroup.position.y = Math.sin(timeSec * visualOmega * 1.5) * shakeAmp * 0.9;
+            ngvGroup.rotation.x = Math.sin(timeSec * visualOmega) * ampNorm * 0.025;
+
+            // Thermal + Acoustic Metal Emissive Glow
+            const heatNorm = Math.min(1.3, Math.max(0, (state.titCelsius - 850) / 700));
+            linerMaterial.emissiveIntensity = 0.08 + heatNorm * 0.45 + ampNorm * 0.25 * (0.5 + 0.5 * pWave);
+            ngvRingMaterial.emissiveIntensity = 0.1 + heatNorm * 0.75 + (state.modeType === 'SCREECH' ? ampNorm * 0.4 : 0);
+            turbineBladeMaterial.emissiveIntensity = 0.05 + heatNorm * 0.55;
+
+            // 3. Pulsating Unsteady Flame q'(t) & Flashback Shift
+            const flamePulse = 1.0 + qWave * (0.06 + ampNorm * 0.26);
+            const radialPulse = 1.0 + qWave * (0.04 + ampNorm * 0.18);
+
+            // If Flashback risk is high, flame shifts upstream into the fuel nozzles!
+            const flashbackShiftX = -(state.flashbackRisk / 100) * 0.48;
+            flameCoreMesh.position.x = -0.05 + flashbackShiftX;
+            flameCoreMesh.scale.set(flamePulse, radialPulse, radialPulse);
+            flameOuterMesh.scale.set(flamePulse * 1.03, radialPulse * 1.02, radialPulse * 1.02);
+
+            // Flame Color: Lean Premixed (Electric Blue-Cyan) -> Richer / H2 / Diffusion (Amber-Orange)
+            if (state.phi < 0.66 && state.h2Pct < 35) {
+                flameCoreMesh.material.color.setHex(0x38bdf8); // Lean Premixed Blue
+            } else if (state.h2Pct >= 35) {
+                flameCoreMesh.material.color.setHex(0xc084fc); // Hydrogen Violet-White-Blue core
+            } else {
+                flameCoreMesh.material.color.setHex(0xfbbf24); // Richer Amber-Gold
+            }
+            flameCoreMesh.material.opacity = 0.42 + (0.5 + 0.5 * qWave) * (0.15 + ampNorm * 0.35);
+
+            // Pilot Flame visibility & scale proportional to Pilot Split %
+            pilotFlameMesh.visible = state.pilotPct > 1;
+            const pilotScale = 0.4 + (state.pilotPct / 40) * 0.9;
+            pilotFlameMesh.scale.set(pilotScale, 0.95 + (state.pilotPct / 40) * 0.15, 0.95 + (state.pilotPct / 40) * 0.15);
+            pilotFlameMesh.material.opacity = 0.25 + (state.pilotPct / 40) * 0.55;
+
+            const combustorLight = scene.getObjectByName('combustorLight');
+            if (combustorLight) {
+                combustorLight.intensity = 2.5 + heatNorm * 2.5 + qWave * ampNorm * 3.0;
+            }
+
+            // 4. Standing Acoustic Pressure Wave Rings p'(x,t)
+            acousticWaveRings.forEach((ring, idx) => {
+                ring.visible = state.showWaves;
+                if (!state.showWaves) return;
+
+                // Spatial mode shape: 1st axial half-wave/full-wave or azimuthal tilt for Screech
+                const spatialK = state.modeType === 'RUMBLE' ? Math.PI * 0.8 : (state.modeType === 'SCREECH' ? Math.PI * 3.0 : Math.PI * 1.6);
+                const localPressure = Math.cos(ring.userData.normX * spatialK) * Math.sin(timeSec * visualOmega);
+
+                // Longitudinal acoustic particle displacement u'(x,t) (90 deg shifted spatially from p')
+                const uDisp = Math.sin(ring.userData.normX * spatialK) * Math.cos(timeSec * visualOmega) * (0.04 + ampNorm * 0.16);
+                ring.position.x = ring.userData.baseX + uDisp;
+
+                // Azimuthal wobble during Screech mode!
+                if (state.modeType === 'SCREECH') {
+                    ring.rotation.z = Math.sin(timeSec * visualOmega + idx) * ampNorm * 0.18;
+                } else {
+                    ring.rotation.z = 0;
+                }
+
+                // Scale & Color: +p' Compression (Crimson Red) vs -p' Rarefaction (Electric Cyan-Blue)
+                const ringScale = 1.0 + localPressure * (0.03 + ampNorm * 0.14);
+                ring.scale.set(1, ringScale, ringScale);
+
+                if (localPressure >= 0) {
+                    ring.material.color.setRGB(0.98, 0.22, 0.35); // Compression Antinode (+p')
+                } else {
+                    ring.material.color.setRGB(0.15, 0.72, 0.98); // Rarefaction (-p')
+                }
+                ring.material.opacity = (0.08 + Math.abs(localPressure) * (0.14 + ampNorm * 0.58));
+            });
+
+            // 5. Flow & Acoustic Velocity Fluctuation Particles u'(x,t)
+            const baseFlowSpeed = (state.ma / 115) * 4.8;
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = particleData[i];
+
+                if (p.isFuel) {
+                    // Fuel droplets oscillate axially with acoustic velocity fluctuation u'(t)!
+                    const uFluct = Math.cos(timeSec * visualOmega - p.x * 1.5) * ampNorm * 2.8;
+                    p.x += dt * Math.max(0.5, 3.4 * p.speedOffset + uFluct);
+                    p.angle += dt * 6.5;
+
+                    if (p.x > 1.85) {
+                        p.x = -1.42 + flashbackShiftX - Math.random() * 0.15;
+                        p.angle = Math.random() * Math.PI * 2;
+                    }
+
+                    const sprayProg = Math.max(0, (p.x + 1.42) / 3.2);
+                    const radialOsc = Math.sin(timeSec * visualOmega) * ampNorm * 0.08;
+                    const r = 0.96 + Math.sin(sprayProg * Math.PI) * 0.26 * (p.radiusNorm - 0.5) + radialOsc;
+
+                    particlePositions[i * 3] = p.x;
+                    particlePositions[i * 3 + 1] = Math.cos(p.angle) * r;
+                    particlePositions[i * 3 + 2] = Math.sin(p.angle) * r;
+
+                    if (p.x < -0.95) {
+                        // Fuel injection (Emerald)
+                        particleColors[i * 3] = 0.15;
+                        particleColors[i * 3 + 1] = 0.95;
+                        particleColors[i * 3 + 2] = 0.55;
+                    } else if (p.x < 0.65) {
+                        // Pulsating reaction zone (flashes brighter on q' peak)
+                        const flash = 0.75 + 0.25 * qWave;
+                        particleColors[i * 3] = 1.0 * flash;
+                        particleColors[i * 3 + 1] = (state.phi < 0.65 ? 0.78 : 0.65) * flash;
+                        particleColors[i * 3 + 2] = (state.phi < 0.65 ? 0.95 : 0.2) * flash;
+                    } else {
+                        particleColors[i * 3] = 1.0;
+                        particleColors[i * 3 + 1] = 0.35;
+                        particleColors[i * 3 + 2] = 0.1;
+                    }
+                } else {
+                    let localSpeed = baseFlowSpeed * p.speedOffset;
+                    if (p.x > -2.0 && p.x < 1.9) {
+                        // Acoustic velocity oscillation inside combustor!
+                        const acousticVel = Math.cos(timeSec * visualOmega - p.x * 1.4) * ampNorm * 3.2;
+                        localSpeed = Math.max(0.4, localSpeed * 0.62 + acousticVel);
+                    } else if (p.x >= 1.9) {
+                        localSpeed *= 1.38;
+                    }
+
+                    p.x += dt * localSpeed;
+                    if (p.x > 6.8) p.x = -7.2 - Math.random() * 0.5;
+
+                    let rInner = 0.45, rOuter = 1.65;
+                    if (p.x < -5.8) {
+                        rInner = 0.35; rOuter = 1.75;
+                    } else if (p.x < -2.2) {
+                        const prog = (p.x + 5.8) / 3.6;
+                        rInner = 0.45 + prog * 0.15;
+                        rOuter = 1.65 - prog * 0.48;
+                        p.angle += dt * 3.5;
+                    } else if (p.x < 2.0) {
+                        if (p.isDilution && p.x < 0.45) {
+                            rInner = 1.24; rOuter = 1.48;
+                        } else {
+                            rInner = 0.72; rOuter = 1.20;
+                            p.angle += dt * 4.5;
+                        }
+                    } else if (p.x < 4.2) {
+                        const prog = (p.x - 2.0) / 2.2;
+                        rInner = 0.58 - prog * 0.12;
+                        rOuter = 1.25 + prog * 0.45;
+                        p.angle -= dt * 4.5;
+                    } else {
+                        rInner = 0.35; rOuter = 1.78;
+                    }
+
+                    const r = rInner + p.radiusNorm * (rOuter - rInner);
+                    particlePositions[i * 3] = p.x;
+                    particlePositions[i * 3 + 1] = Math.cos(p.angle) * r;
+                    particlePositions[i * 3 + 2] = Math.sin(p.angle) * r;
+
+                    if (p.x < -2.0) {
+                        particleColors[i * 3] = 0.25;
+                        particleColors[i * 3 + 1] = 0.82;
+                        particleColors[i * 3 + 2] = 0.98;
+                    } else if (p.x < 2.0) {
+                        if (p.isDilution && p.x < 0.35) {
+                            particleColors[i * 3] = 0.3;
+                            particleColors[i * 3 + 1] = 0.88;
+                            particleColors[i * 3 + 2] = 1.0;
+                        } else {
+                            particleColors[i * 3] = 1.0;
+                            particleColors[i * 3 + 1] = 0.52;
+                            particleColors[i * 3 + 2] = 0.14;
+                        }
+                    } else if (p.x < 4.2) {
+                        particleColors[i * 3] = 0.98;
+                        particleColors[i * 3 + 1] = 0.28;
+                        particleColors[i * 3 + 2] = 0.18;
+                    } else {
+                        particleColors[i * 3] = 0.72;
+                        particleColors[i * 3 + 1] = 0.35;
+                        particleColors[i * 3 + 2] = 0.88;
+                    }
+                }
+            }
+
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+            particleSystem.geometry.attributes.color.needsUpdate = true;
+        }
+
+        // ==========================================
+        // 5. HOTSPOTS, CAMERA PRESETS & CONTROLS
+        // ==========================================
+        function createHotspotDOM() {
+            const container = document.getElementById('hotspots-container');
+            hotspots.forEach((hs, idx) => {
+                const el = document.createElement('div');
+                el.id = hs.id;
+                el.className = 'hotspot-marker pointer-events-auto group';
+                el.innerHTML = `
+                    <div class="relative flex items-center justify-center">
+                        <span class="hotspot-pulse absolute w-6 h-6 rounded-full ${hs.color} opacity-60"></span>
+                        <span class="relative w-5 h-5 rounded-full ${hs.color} border-2 border-white shadow-lg flex items-center justify-center text-[10px] font-bold text-slate-950">
+                            ${idx + 1}
+                        </span>
+                        <div class="hidden group-hover:block absolute bottom-7 left-1/2 -translate-x-1/2 w-56 bg-slate-900/95 text-white text-[11px] p-2 rounded-lg border border-slate-700 shadow-xl">
+                            <div class="font-bold text-sky-300 mb-0.5">${hs.title}</div>
+                            <div class="text-[10px] text-slate-300 leading-snug">${hs.desc}</div>
+                        </div>
+                    </div>
+                `;
+                el.addEventListener('click', () => {
+                    targetLookAt.set(hs.pos.x * 0.85, 0, 0);
+                    isTransitioningCam = true;
+                });
+                container.appendChild(el);
+            });
+        }
+
+        function updateHotspotsScreenPos() {
+            hotspots.forEach(hs => {
+                const el = document.getElementById(hs.id);
+                if (!el) return;
+                const vector = hs.pos.clone();
+                vector.project(camera);
+                if (vector.z > 1) {
+                    el.style.display = 'none';
+                    return;
+                }
+                el.style.display = 'block';
+                const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(vector.y * 0.5) + 0.5) * window.innerHeight;
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+            });
+        }
+
+        function setCameraPreset(preset) {
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap flex items-center gap-1';
+            });
+            const activeBtn = document.getElementById(`btn-cam-${preset}`);
+            if (activeBtn) {
+                activeBtn.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/25 text-sky-300 border border-sky-500/40 transition whitespace-nowrap flex items-center gap-1';
+            }
+
+            if (preset === 'combustor') {
+                targetCamPos.set(-0.1, 1.45, 4.7);
+                targetLookAt.set(-0.05, 0, 0);
+            } else if (preset === 'overview') {
+                targetCamPos.set(0.8, 3.6, 11.8);
+                targetLookAt.set(0.0, 0, 0);
+            } else if (preset === 'turbine') {
+                targetCamPos.set(2.8, 1.5, 4.8);
+                targetLookAt.set(2.6, 0, 0);
+            }
+            isTransitioningCam = true;
+        }
+
+        function triggerPerturbation() {
+            state.impulseEnergy = 1.0;
+        }
+
+        function toggleAcousticWaves() {
+            state.showWaves = !state.showWaves;
+            const btn = document.getElementById('btn-waves');
+            if (state.showWaves) {
+                btn.textContent = "Gelombang p'(x,t): ON";
+                btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500/35 transition whitespace-nowrap';
+            } else {
+                btn.textContent = "Gelombang p'(x,t): OFF";
+                btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition whitespace-nowrap';
+            }
+        }
+
+        function toggleMobilePanels() {
+            state.mobilePanelsOpen = !state.mobilePanelsOpen;
+            const left = document.getElementById('left-panel');
+            const right = document.getElementById('right-panel');
+            if (state.mobilePanelsOpen) {
+                left.classList.remove('-translate-x-[120%]');
+                right.classList.remove('translate-x-[120%]');
+            } else {
+                left.classList.add('-translate-x-[120%]');
+                right.classList.add('translate-x-[120%]');
+            }
+        }
+
+        function bindControls() {
+            const sPhi = document.getElementById('slider-phi');
+            const sH2 = document.getElementById('slider-h2');
+            const sLhv = document.getElementById('slider-lhv');
+            const sPilot = document.getElementById('slider-pilot');
+            const sMa = document.getElementById('slider-ma');
+            const sPr = document.getElementById('slider-pr');
+            const sDamp = document.getElementById('slider-damp');
+
+            sPhi.addEventListener('input', (e) => {
+                state.phi = parseFloat(e.target.value);
+                const tag = state.phi <= 0.51 ? 'Near LBO' : (state.phi <= 0.72 ? 'Lean Premix' : 'Rich-Premix');
+                document.getElementById('val-phi').textContent = `${state.phi.toFixed(2)} (${tag})`;
+                clearScenarioHighlight();
+            });
+
+            sH2.addEventListener('input', (e) => {
+                state.h2Pct = parseInt(e.target.value);
+                document.getElementById('val-h2').textContent = state.h2Pct === 0 ? '0 % (CH₄ Murni)' : `${state.h2Pct} % H₂ Blend`;
+                // Update mass-based LHV naturally with H2 blending (CH4 ~50 MJ/kg, H2 ~120 MJ/kg)
+                const h2MassFrac = (state.h2Pct * 2) / (state.h2Pct * 2 + (100 - state.h2Pct) * 16);
+                state.lhv = 50.0 * (1 - h2MassFrac) + 120.0 * h2MassFrac;
+                sLhv.value = state.lhv.toFixed(1);
+                document.getElementById('val-lhv').textContent = `${state.lhv.toFixed(1)} MJ/kg`;
+                clearScenarioHighlight();
+            });
+
+            sLhv.addEventListener('input', (e) => {
+                state.lhv = parseFloat(e.target.value);
+                document.getElementById('val-lhv').textContent = `${state.lhv.toFixed(1)} MJ/kg`;
+                clearScenarioHighlight();
+            });
+
+            sPilot.addEventListener('input', (e) => {
+                state.pilotPct = parseInt(e.target.value);
+                document.getElementById('val-pilot').textContent = `${state.pilotPct} % Pilot`;
+                clearScenarioHighlight();
+            });
+
+            sMa.addEventListener('input', (e) => {
+                state.ma = parseInt(e.target.value);
+                document.getElementById('val-ma').textContent = `${state.ma} kg/s`;
+            });
+
+            sPr.addEventListener('input', (e) => {
+                state.pr = parseFloat(e.target.value);
+                document.getElementById('val-pr').textContent = `${state.pr.toFixed(1)} : 1`;
+            });
+
+            sDamp.addEventListener('input', (e) => {
+                state.dampingPct = parseInt(e.target.value);
+                document.getElementById('val-damp').textContent = `${state.dampingPct} %`;
+            });
+        }
+
+        function clearScenarioHighlight() {
+            document.querySelectorAll('.scen-btn').forEach(btn => {
+                btn.className = 'scen-btn p-2 rounded-lg border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-left transition';
+            });
+        }
+
+        function applyScenario(type) {
+            clearScenarioHighlight();
+            const btn = document.getElementById(`scen-${type}`);
+            if (btn) {
+                btn.className = 'scen-btn p-2 rounded-lg border border-sky-500/60 bg-sky-500/20 text-left transition';
+            }
+
+            if (type === 'stable') {
+                state.phi = 0.58;
+                state.h2Pct = 0;
+                state.lhv = 50.0;
+                state.pilotPct = 14;
+                state.dampingPct = 70;
+            } else if (type === 'rumble') {
+                state.phi = 0.47;
+                state.h2Pct = 0;
+                state.lhv = 50.0;
+                state.pilotPct = 4;
+                state.dampingPct = 35;
+                state.impulseEnergy = 0.5;
+            } else if (type === 'humming') {
+                state.phi = 0.71;
+                state.h2Pct = 10;
+                state.lhv = 51.0;
+                state.pilotPct = 2;
+                state.dampingPct = 25;
+                state.impulseEnergy = 0.6;
+            } else if (type === 'screech') {
+                state.phi = 0.76;
+                state.h2Pct = 65;
+                state.lhv = 63.0;
+                state.pilotPct = 5;
+                state.dampingPct = 30;
+                state.impulseEnergy = 0.7;
+            }
+
+            // Sync all sliders & UI labels
+            document.getElementById('slider-phi').value = state.phi;
+            const tag = state.phi <= 0.51 ? 'Near LBO' : (state.phi <= 0.72 ? 'Lean Premix' : 'Rich-Premix');
+            document.getElementById('val-phi').textContent = `${state.phi.toFixed(2)} (${tag})`;
+
+            document.getElementById('slider-h2').value = state.h2Pct;
+            document.getElementById('val-h2').textContent = state.h2Pct === 0 ? '0 % (CH₄ Murni)' : `${state.h2Pct} % H₂ Blend`;
+
+            document.getElementById('slider-lhv').value = state.lhv;
+            document.getElementById('val-lhv').textContent = `${state.lhv.toFixed(1)} MJ/kg`;
+
+            document.getElementById('slider-pilot').value = state.pilotPct;
+            document.getElementById('val-pilot').textContent = `${state.pilotPct} % Pilot`;
+
+            document.getElementById('slider-damp').value = state.dampingPct;
+            document.getElementById('val-damp').textContent = `${state.dampingPct} %`;
+        }
+
+        function resetDefaults() {
+            state.ma = 115;
+            state.pr = 18.0;
+            state.impulseEnergy = 0;
+            document.getElementById('slider-ma').value = 115;
+            document.getElementById('val-ma').textContent = '115 kg/s';
+            document.getElementById('slider-pr').value = 18.0;
+            document.getElementById('val-pr').textContent = '18.0 : 1';
+            applyScenario('stable');
+            setCameraPreset('combustor');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // ==========================================
+        // 6. MAIN ANIMATION LOOP
+        // ==========================================
+        let prevTime = performance.now();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const now = performance.now();
+            const dt = Math.min(0.05, (now - prevTime) / 1000);
+            prevTime = now;
+            const timeSec = now / 1000;
+
+            if (isTransitioningCam) {
+                camera.position.lerp(targetCamPos, 0.06);
+                controls.target.lerp(targetLookAt, 0.06);
+                if (camera.position.distanceTo(targetCamPos) < 0.05) {
+                    isTransitioningCam = false;
+                }
+            }
+
+            controls.update();
+            updateThermoacoustics(dt);
+            update3DDynamics(dt, timeSec);
+            drawWaveformsAndFFT(timeSec);
+            updateHotspotsScreenPos();
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init3D();
+            bindControls();
+            applyScenario('stable');
+            animate();
+        };
+    </script>
+</body>
+</html>
