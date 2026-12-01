@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi 3D CFB Boiler Furnace - Termodinamika & Fluidisasi</title>
+    <!-- Tailwind CSS untuk UI SCADA/Engineering Modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js & OrbitControls via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Font Inter & JetBrains Mono untuk angka telemetri -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #070b14;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+            border: 2px solid #ffffff;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 999px;
+            border: 1px solid #334155;
+        }
+        /* Custom Scrollbar tipis */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 999px;
+        }
+        /* Glassmorphism Gelap Sesuai Spesifikasi */
+        .glass-scada {
+            background: rgba(10, 15, 25, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.65);
+        }
+        .panel-transition {
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col overflow-hidden relative">
+
+    <!-- Layer 0: Canvas 3D Full Viewport (Selalu mengisi seluruh layar & responsif) -->
+    <div id="canvas-container" class="fixed inset-0 w-screen h-screen z-0"></div>
+
+    <!-- Layer 1: Flexbox Overlay Tanpa Menghalangi Area Tengah -->
+    <div class="relative z-10 w-full h-full flex flex-col justify-between pointer-events-none p-2.5 sm:p-3">
+
+        <!-- HEADER BAR ATAS (Ramping) -->
+        <header class="w-full flex items-center justify-between gap-2 shrink-0">
+            <!-- Judul & Status Sistem -->
+            <div class="glass-scada rounded-xl px-3.5 py-2 pointer-events-auto flex items-center gap-3 shadow-lg">
+                <span id="alarm-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]"></span>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xs sm:text-sm font-bold tracking-wide text-white">CFB BOILER FURNACE 3D</h1>
+                        <span class="hidden sm:inline-block text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-semibold">PLTU DIGITAL TWIN</span>
+                    </div>
+                    <p id="header-alarm-text" class="text-[10px] text-emerald-300/90 font-medium">Status: Operasi Normal • Sirkulasi Stabil</p>
+                </div>
+            </div>
+
+            <!-- Tombol Kontrol UI & Jeda Simulasi -->
+            <div class="glass-scada rounded-xl p-1.5 pointer-events-auto flex items-center gap-1.5 shadow-lg">
+                <button onclick="toggleLeftPanel()" id="btn-toggle-left" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-sky-300 border border-slate-700/80 transition flex items-center gap-1" title="Sembunyikan/Tampilkan Panel Kontrol Kiri">
+                    <span>☰</span> <span class="hidden md:inline">Kontrol</span>
+                </button>
+                <button onclick="toggleRightPanel()" id="btn-toggle-right" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-emerald-300 border border-slate-700/80 transition flex items-center gap-1" title="Sembunyikan/Tampilkan Panel Telemetri Kanan">
+                    <span>📊</span> <span class="hidden md:inline">Telemetri</span>
+                </button>
+                <button onclick="toggleHideAllUI()" id="btn-hide-ui" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow transition flex items-center gap-1" title="Mode Layar Penuh 3D Bebas Hambatan">
+                    <span>👁</span> <span id="hide-ui-label">Mode 3D Penuh</span>
+                </button>
+                <button onclick="togglePause()" id="btn-pause" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-slate-700/80 transition" title="Jeda atau Lanjutkan Simulasi">
+                    ⏸
+                </button>
+            </div>
+        </header>
+
+        <!-- AREA TENGAH: Panel Kiri (Ramping) | Ruang Kosong 3D Bebas Halangan | Panel Kanan (Ramping) -->
+        <main class="flex-1 min-h-0 w-full flex items-stretch justify-between gap-3 my-2 overflow-hidden">
+
+            <!-- PANEL KIRI: KONTROL OPERASI FURNACE (Lebar ramping 275px) -->
+            <aside id="left-panel" class="panel-transition w-[275px] max-w-[82vw] h-full flex flex-col justify-between gap-2 shrink-0 overflow-y-auto pr-0.5 pointer-events-none">
+                <div class="glass-scada rounded-2xl p-3.5 pointer-events-auto shadow-2xl space-y-3.5">
+                    <!-- Header Panel Kiri + Tombol Collapse -->
+                    <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                        <h2 class="text-[11px] font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                            Kontrol Operasi CFB
+                        </h2>
+                        <button onclick="toggleLeftPanel()" class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800 text-xs" title="Sembunyikan Panel Kiri">✕</button>
+                    </div>
+
+                    <!-- Slider 1: Ketinggian Bed Material -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center">
+                            <label for="slider-bed" class="text-[11px] font-medium text-slate-200 flex items-center gap-1">
+                                Ketinggian Bed Material
+                                <span class="cursor-help text-slate-400 hover:text-sky-400" title="Inventori pasir silika/abu di zona bawah. Memengaruhi ΔP Bed, kestabilan termal, dan perpindahan panas ke waterwall.">ⓘ</span>
+                            </label>
+                            <span id="val-bed" class="font-mono-num text-[11px] font-bold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/30">850 mm</span>
+                        </div>
+                        <input type="range" id="slider-bed" min="400" max="1400" step="10" value="850">
+                        <div class="flex justify-between text-[9px] text-slate-500">
+                            <span>400 mm</span>
+                            <span>Optimal: 800-950</span>
+                            <span>1400 mm</span>
+                        </div>
+                    </div>
+
+                    <!-- Slider 2: Flow Udara Total (PA + SA) -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center">
+                            <label for="slider-air" class="text-[11px] font-medium text-slate-200 flex items-center gap-1">
+                                Flow Udara (PA + SA)
+                                <span class="cursor-help text-slate-400 hover:text-sky-400" title="Primary Air memfluidisasi bed; Secondary Air menyempurnakan pembakaran. Udara berlebih mendinginkan bed.">ⓘ</span>
+                            </label>
+                            <span id="val-air" class="font-mono-num text-[11px] font-bold text-cyan-400 bg-cyan-500/15 px-1.5 py-0.5 rounded border border-cyan-500/30">100 %</span>
+                        </div>
+                        <input type="range" id="slider-air" min="50" max="150" step="1" value="100">
+                        <div class="flex justify-between text-[9px] text-slate-500">
+                            <span>50%</span>
+                            <span id="air-nm3" class="text-cyan-300/80">185.000 Nm³/jam</span>
+                            <span>150%</span>
+                        </div>
+                    </div>
+
+                    <!-- Slider 3: Flow Batubara (Coal Feed) -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center">
+                            <label for="slider-coal" class="text-[11px] font-medium text-slate-200 flex items-center gap-1">
+                                Flow Batubara (Coal Feed)
+                                <span class="cursor-help text-slate-400 hover:text-sky-400" title="Laju suplai batubara ke ruang bakar. Sumber energi utama penentu Bed Temperature dan produksi uap.">ⓘ</span>
+                            </label>
+                            <span id="val-coal" class="font-mono-num text-[11px] font-bold text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded border border-rose-500/30">60 t/jam</span>
+                        </div>
+                        <input type="range" id="slider-coal" min="20" max="100" step="1" value="60">
+                        <div class="flex justify-between text-[9px] text-slate-500">
+                            <span>20 t/jam</span>
+                            <span>MCR: 60-70</span>
+                            <span>100 t/jam</span>
+                        </div>
+                    </div>
+
+                    <!-- Preset Kondisi Operasi PLTU -->
+                    <div class="pt-2 border-t border-slate-700/70">
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Preset Kondisi Operasi:</p>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="applyPreset('normal_85')" class="px-2 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10px] font-medium text-left transition">
+                                ✓ Beban Normal 85%
+                            </button>
+                            <button onclick="applyPreset('low_load')" class="px-2 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-[10px] font-medium text-left transition">
+                                ▽ Beban Rendah
+                            </button>
+                            <button onclick="applyPreset('over_aeration')" class="px-2 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-[10px] font-medium text-left transition">
+                                ❄ Over-Aeration
+                            </button>
+                            <button onclick="applyPreset('agglomeration')" class="px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[10px] font-medium text-left transition">
+                                🔥 Risiko Clinker
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Analisis Proses -->
+                    <div class="bg-slate-950/75 rounded-xl p-2.5 border border-slate-800/90">
+                        <p class="text-[10px] font-bold text-sky-400 mb-0.5">⚡ Analisis Termodinamika:</p>
+                        <p id="analysis-text" class="text-[10px] leading-relaxed text-slate-300">
+                            Operasi beban normal 85%. Kecepatan fluidisasi menjaga sirkulasi partikel ke siklon dengan suhu bed stabil ~872°C.
+                        </p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- RUANG TENGAH KOSONG 100% BEBAS HALANGAN UNTUK VISUALISASI 3D BOILER -->
+            <div class="flex-1 pointer-events-none"></div>
+
+            <!-- PANEL KANAN: TELEMETRI SCADA & GRAFIK TREN (Lebar ramping 285px) -->
+            <aside id="right-panel" class="panel-transition w-[285px] max-w-[82vw] h-full flex flex-col justify-between gap-2 shrink-0 overflow-y-auto pl-0.5 pointer-events-none">
+                <div class="glass-scada rounded-2xl p-3.5 pointer-events-auto shadow-2xl space-y-2.5">
+                    <!-- Header Panel Kanan + Tombol Collapse -->
+                    <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                        <h2 class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                            Telemetri SCADA Boiler
+                        </h2>
+                        <button onclick="toggleRightPanel()" class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800 text-xs" title="Sembunyikan Panel Telemetri">✕</button>
+                    </div>
+
+                    <!-- Indikator Status Alarm Operasional -->
+                    <div id="alarm-banner" class="rounded-lg px-2.5 py-1.5 bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between">
+                        <span id="alarm-label" class="text-[10px] font-bold text-emerald-300">● NORMAL OPERATION</span>
+                        <span id="regime-badge" class="text-[9px] font-mono-num px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-300">FAST FLUID</span>
+                    </div>
+
+                    <!-- KPI 1: Bed Temperature + Mini Sparkline Chart -->
+                    <div class="bg-slate-900/75 rounded-xl p-2.5 border border-slate-800/90">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-[10px] text-slate-400">Bed Temperature</p>
+                                <div class="flex items-baseline gap-1.5">
+                                    <span id="out-temp" class="font-mono-num text-xl font-bold text-amber-400">872</span>
+                                    <span class="text-[10px] text-slate-400">°C</span>
+                                    <span id="status-temp" class="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">OPTIMAL</span>
+                                </div>
+                            </div>
+                            <!-- Grafik Tren Mini Suhu Bed -->
+                            <canvas id="chart-temp" width="95" height="34" class="rounded bg-slate-950/70 border border-slate-800"></canvas>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                            <div id="bar-temp" class="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-rose-500 transition-all duration-300" style="width: 62%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- KPI 2: Efisiensi Termal Boiler + Mini Sparkline Chart -->
+                    <div class="bg-slate-900/75 rounded-xl p-2.5 border border-slate-800/90">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-[10px] text-slate-400">Efisiensi Termal (η)</p>
+                                <div class="flex items-baseline gap-1.5">
+                                    <span id="out-eff" class="font-mono-num text-xl font-bold text-emerald-400">88.6</span>
+                                    <span class="text-[10px] text-slate-400">%</span>
+                                    <span id="status-eff" class="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">TINGGI</span>
+                                </div>
+                            </div>
+                            <!-- Grafik Tren Mini Efisiensi -->
+                            <canvas id="chart-eff" width="95" height="34" class="rounded bg-slate-950/70 border border-slate-800"></canvas>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                            <div id="bar-eff" class="h-full bg-emerald-400 transition-all duration-300" style="width: 88%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Grid 6 Parameter Proses Utama -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <!-- Produksi Uap (Steam Flow) -->
+                        <div class="bg-slate-900/75 rounded-xl p-2 border border-slate-800/90">
+                            <p class="text-[9px] text-slate-400">Main Steam Flow</p>
+                            <p class="font-mono-num text-sm font-bold text-white mt-0.5"><span id="out-steam">410</span> <span class="text-[10px] font-normal text-slate-400">t/jam</span></p>
+                            <p class="text-[9px] text-emerald-400/80">540°C / 13.8 MPa</p>
+                        </div>
+
+                        <!-- ΔP Bed -->
+                        <div class="bg-slate-900/75 rounded-xl p-2 border border-slate-800/90">
+                            <p class="text-[9px] text-slate-400">ΔP Dense Bed</p>
+                            <p class="font-mono-num text-sm font-bold text-sky-300 mt-0.5"><span id="out-dp">8.4</span> <span class="text-[10px] font-normal text-slate-400">kPa</span></p>
+                            <p id="note-dp" class="text-[9px] text-slate-500">Inventori Normal</p>
+                        </div>
+
+                        <!-- Excess Air -->
+                        <div class="bg-slate-900/75 rounded-xl p-2 border border-slate-800/90">
+                            <p class="text-[9px] text-slate-400">Excess Air (O₂)</p>
+                            <p class="font-mono-num text-sm font-bold text-cyan-300 mt-0.5"><span id="out-ea">20.0</span> <span class="text-[10px] font-normal text-slate-400">%</span></p>
+                            <p id="note-ea" class="text-[9px] text-slate-500">Rasio Ideal</p>
+                        </div>
+
+                        <!-- FEGT (Furnace Exit Gas Temp) -->
+                        <div class="bg-slate-900/75 rounded-xl p-2 border border-slate-800/90">
+                            <p class="text-[9px] text-slate-400">FEGT (Inlet Siklon)</p>
+                            <p class="font-mono-num text-sm font-bold text-orange-300 mt-0.5"><span id="out-fegt">885</span> <span class="text-[10px] font-normal text-slate-400">°C</span></p>
+                            <p class="text-[9px] text-slate-500">Gas Keluar Furnace</p>
+                        </div>
+
+                        <!-- Unburned Carbon -->
+                        <div class="bg-slate-900/75 rounded-xl p-2 border border-slate-800/90">
+                            <p class="text-[9px] text-slate-400">Unburned Carbon</p>
+                            <p class="font-mono-num text-sm font-bold text-amber-300 mt-0.5"><span id="out-ubc">1.4</span> <span class="text-[10px] font-normal text-slate-400">%</span></p>
+                            <p id="note-ubc" class="text-[9px] text-slate-500">LOI Fly/Bottom Ash</p>
+                        </div>
+
+                        <!-- Dry Flue Gas Loss -->
+                        <div class="bg-slate-900/75 rounded-xl p-2 border border-slate-800/90">
+                            <p class="text-[9px] text-slate-400">Flue Gas Heat Loss</p>
+                            <p class="font-mono-num text-sm font-bold text-rose-300 mt-0.5"><span id="out-loss">5.8</span> <span class="text-[10px] font-normal text-slate-400">%</span></p>
+                            <p class="text-[9px] text-slate-500">Rugi Panas Cerobong</p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- FOOTER BAR TIPIS: Legend Ringkas & Kontrol Preset Kamera Cepat -->
+        <footer id="bottom-bar" class="panel-transition w-full flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <!-- Legend Partikel & Aliran Ringkas -->
+            <div class="glass-scada rounded-xl px-3 py-1.5 pointer-events-auto flex flex-wrap items-center gap-3 text-[10px] shadow-lg">
+                <span class="font-bold text-slate-400 uppercase tracking-wider hidden sm:inline">Legenda:</span>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_6px_#f59e0b]"></span>
+                    <span class="text-slate-300">Bed Material</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-900 border border-orange-500"></span>
+                    <span class="text-slate-300">Batubara / Bara</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]"></span>
+                    <span class="text-slate-300">Udara PA/SA & Gelembung</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                    <span class="text-slate-300">Sirkulasi Siklon</span>
+                </div>
+            </div>
+
+            <!-- Kontrol Kamera Cepat -->
+            <div class="glass-scada rounded-xl p-1 pointer-events-auto flex items-center gap-1 shadow-lg overflow-x-auto max-w-full">
+                <span class="text-[10px] text-slate-400 px-1.5 hidden md:inline">Kamera:</span>
+                <button onclick="setCameraView('front')" id="cam-front" class="cam-btn px-2 py-1 rounded-lg text-[10px] font-medium bg-sky-600 text-white transition whitespace-nowrap">Tampak Depan</button>
+                <button onclick="setCameraView('side')" id="cam-side" class="cam-btn px-2 py-1 rounded-lg text-[10px] font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap">Tampak Samping</button>
+                <button onclick="setCameraView('bed')" id="cam-bed" class="cam-btn px-2 py-1 rounded-lg text-[10px] font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap">Fokus Dense Bed</button>
+                <button onclick="setCameraView('cyclone')" id="cam-cyclone" class="cam-btn px-2 py-1 rounded-lg text-[10px] font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap">Fokus Cyclone</button>
+                <button onclick="setCameraView('reset')" id="cam-reset" class="cam-btn px-2 py-1 rounded-lg text-[10px] font-medium text-amber-300 hover:bg-slate-800 border border-slate-700/80 transition whitespace-nowrap">↺ Reset</button>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. STATE UI, VISIBILITAS PANEL & MODEL TERMODINAMIKA CFB BOILER
+         * ============================================================================
+         */
+        const uiState = {
+            leftOpen: true,
+            rightOpen: true,
+            allHidden: false
+        };
+
+        // Responsif otomatis: pada layar sempit (< 768px), sembunyikan panel kanan awal agar tengah tetap lega
+        if (window.innerWidth < 768) {
+            uiState.rightOpen = false;
+        }
+
+        function applyPanelVisibility() {
+            const leftEl = document.getElementById('left-panel');
+            const rightEl = document.getElementById('right-panel');
+            const footerEl = document.getElementById('bottom-bar');
+            const hideLabel = document.getElementById('hide-ui-label');
+
+            if (uiState.allHidden) {
+                leftEl.classList.add('hidden');
+                rightEl.classList.add('hidden');
+                footerEl.classList.add('hidden');
+                hideLabel.textContent = 'Tampilkan UI';
+            } else {
+                footerEl.classList.remove('hidden');
+                hideLabel.textContent = 'Mode 3D Penuh';
+                leftEl.classList.toggle('hidden', !uiState.leftOpen);
+                rightEl.classList.toggle('hidden', !uiState.rightOpen);
+            }
+        }
+
+        window.toggleLeftPanel = function() {
+            uiState.allHidden = false;
+            uiState.leftOpen = !uiState.leftOpen;
+            applyPanelVisibility();
+        };
+
+        window.toggleRightPanel = function() {
+            uiState.allHidden = false;
+            uiState.rightOpen = !uiState.rightOpen;
+            applyPanelVisibility();
+        };
+
+        window.toggleHideAllUI = function() {
+            uiState.allHidden = !uiState.allHidden;
+            applyPanelVisibility();
+        };
+
+        // Terapkan visibilitas awal
+        applyPanelVisibility();
+
+        // State Proses & Termodinamika CFB
+        const state = {
+            bedHeight: 850,      // mm (400 - 1400)
+            airFlow: 100,        // % (50 - 150)
+            coalFlow: 60,        // ton/jam (20 - 100)
+            isPaused: false,
+
+            // Output terhitung
+            bedTemp: 872,        // °C
+            efficiency: 88.6,    // %
+            steamFlow: 410,      // ton/jam
+            bedDP: 8.4,          // kPa
+            excessAir: 20.0,     // %
+            unburnedCarbon: 1.4, // %
+            fegt: 885,           // °C
+            flueGasLoss: 5.8,    // %
+            regime: 'FAST FLUID',
+
+            // Riwayat data untuk grafik sparkline mini
+            tempHistory: Array(45).fill(872),
+            effHistory: Array(45).fill(88.6),
+            lastChartSample: 0
+        };
+
+        const sliderBed = document.getElementById('slider-bed');
+        const sliderAir = document.getElementById('slider-air');
+        const sliderCoal = document.getElementById('slider-coal');
+
+        /**
+         * Menghitung parameter termodinamika & hidrodinamika CFB secara real-time
+         */
+        function updateThermodynamics(elapsed) {
+            const h = state.bedHeight;   // 400 .. 1400 mm
+            const air = state.airFlow;   // 50 .. 150 %
+            const coal = state.coalFlow; // 20 .. 100 t/h
+
+            // 1. ΔP Dense Bed (kPa)
+            const targetDP = (h / 100) * 0.98 + (air - 100) * 0.004;
+
+            // 2. Excess Air (%)
+            const stoichAirNeeded = (coal / 60) * 83.33;
+            const rawEA = ((air - stoichAirNeeded) / stoichAirNeeded) * 100;
+            const clampedEA = Math.max(-25, Math.min(140, rawEA));
+
+            // 3. Kelengkapan pembakaran & Bed Temperature (°C)
+            let combustionCompleteness = 1.0;
+            if (clampedEA < 5) {
+                combustionCompleteness = Math.max(0.55, 1.0 - (5 - clampedEA) * 0.015);
+            }
+
+            const heatInputFactor = (coal - 60) * 3.1 * combustionCompleteness;
+            const airCoolingFactor = (air - 100) * -2.15;
+            const bedInventoryCooling = (h - 850) * -0.055;
+
+            let targetTemp = 872 + heatInputFactor + airCoolingFactor + bedInventoryCooling;
+            targetTemp = Math.max(520, Math.min(1120, targetTemp));
+
+            // 4. Furnace Exit Gas Temperature (FEGT)
+            const targetFEGT = targetTemp + 13 + (air - 100) * 0.25 - (h - 850) * 0.01;
+
+            // 5. Unburned Carbon / LOI (%)
+            let ubc = 1.2;
+            if (targetTemp < 830) ubc += (830 - targetTemp) * 0.025;
+            if (clampedEA < 12) ubc += (12 - clampedEA) * 0.14;
+            if (air > 125) ubc += (air - 125) * 0.04;
+            ubc = Math.max(0.6, Math.min(14.5, ubc));
+
+            // 6. Dry Flue Gas Heat Loss & Efisiensi Termal Boiler (%)
+            const dryGasLoss = 5.4 + Math.max(0, (clampedEA - 15) * 0.055) + Math.max(0, (targetFEGT - 870) * 0.012);
+            const ubcLoss = ubc * 0.85;
+            const incompleteCombLoss = clampedEA < 5 ? (5 - clampedEA) * 0.28 : 0;
+            const dpPenalty = h > 1100 ? (h - 1100) * 0.002 : 0;
+
+            let targetEff = 95.8 - dryGasLoss - ubcLoss - incompleteCombLoss - dpPenalty;
+            targetEff = Math.max(68.0, Math.min(91.5, targetEff));
+
+            // 7. Produksi Uap Utama (Main Steam Flow ton/jam)
+            // Proporsional dengan energi input batubara dikalikan efisiensi termal
+            const targetSteam = (coal * 7.71) * (targetEff / 88.6);
+
+            // 8. Rezim Fluidisasi
+            let regime = 'FAST FLUID';
+            if (air < 65) regime = 'SLUMPING';
+            else if (air < 85) regime = 'BUBBLING';
+            else if (air <= 125) regime = 'FAST FLUID';
+            else regime = 'PNEUMATIC';
+
+            // Smooth interpolation
+            state.bedDP += (targetDP - state.bedDP) * 0.15;
+            state.excessAir += (clampedEA - state.excessAir) * 0.15;
+            state.bedTemp += (targetTemp - state.bedTemp) * 0.12;
+            state.fegt += (targetFEGT - state.fegt) * 0.12;
+            state.unburnedCarbon += (ubc - state.unburnedCarbon) * 0.15;
+            state.flueGasLoss += (dryGasLoss - state.flueGasLoss) * 0.15;
+            state.efficiency += (targetEff - state.efficiency) * 0.15;
+            state.steamFlow += (targetSteam - state.steamFlow) * 0.12;
+            state.regime = regime;
+
+            // Sampling grafik sparkline setiap 0.25 detik
+            if (elapsed - state.lastChartSample > 0.25) {
+                state.tempHistory.push(state.bedTemp);
+                state.tempHistory.shift();
+                state.effHistory.push(state.efficiency);
+                state.effHistory.shift();
+                state.lastChartSample = elapsed;
+                drawSparklines();
+            }
+
+            updateTelemetryUI();
+        }
+
+        /**
+         * Menggambar grafik tren mini waktu nyata (sparkline) pada panel telemetri kanan
+         */
+        function drawSparklines() {
+            drawSingleSparkline('chart-temp', state.tempHistory, 550, 1050, '#fbbf24', 'rgba(251, 191, 36, 0.18)');
+            drawSingleSparkline('chart-eff', state.effHistory, 70, 92, '#34d399', 'rgba(52, 211, 153, 0.18)');
+        }
+
+        function drawSingleSparkline(canvasId, data, minVal, maxVal, strokeColor, fillColor) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.beginPath();
+            data.forEach((val, i) => {
+                const x = (i / (data.length - 1)) * w;
+                const norm = Math.max(0, Math.min(1, (val - minVal) / (maxVal - minVal)));
+                const y = h - 3 - norm * (h - 6);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            // Area fill di bawah garis
+            ctx.lineTo(w, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            ctx.fillStyle = fillColor;
+            ctx.fill();
+        }
+
+        /**
+         * Memperbarui seluruh angka telemetri, alarm operasional, dan analisis
+         */
+        function updateTelemetryUI() {
+            const temp = Math.round(state.bedTemp);
+            const eff = state.efficiency.toFixed(1);
+            const dp = state.bedDP.toFixed(1);
+            const ea = state.excessAir.toFixed(1);
+            const ubc = state.unburnedCarbon.toFixed(1);
+            const fegt = Math.round(state.fegt);
+            const steam = Math.round(state.steamFlow);
+            const loss = state.flueGasLoss.toFixed(1);
+
+            document.getElementById('out-temp').textContent = temp;
+            document.getElementById('out-eff').textContent = eff;
+            document.getElementById('out-steam').textContent = steam;
+            document.getElementById('out-dp').textContent = dp;
+            document.getElementById('out-ea').textContent = ea;
+            document.getElementById('out-ubc').textContent = ubc;
+            document.getElementById('out-fegt').textContent = fegt;
+            document.getElementById('out-loss').textContent = loss;
+
+            const tempPct = Math.max(5, Math.min(100, ((temp - 500) / 600) * 100));
+            document.getElementById('bar-temp').style.width = `${tempPct}%`;
+            document.getElementById('bar-eff').style.width = `${Math.max(10, Math.min(100, state.efficiency))}%`;
+
+            // Status Suhu Bed
+            const statusTempEl = document.getElementById('status-temp');
+            const outTempEl = document.getElementById('out-temp');
+            if (temp < 800) {
+                statusTempEl.textContent = 'DINGIN';
+                statusTempEl.className = 'text-[9px] font-semibold px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300';
+                outTempEl.className = 'font-mono-num text-xl font-bold text-cyan-400';
+            } else if (temp > 930) {
+                statusTempEl.textContent = 'CLINKER RISK';
+                statusTempEl.className = 'text-[9px] font-semibold px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300';
+                outTempEl.className = 'font-mono-num text-xl font-bold text-rose-400';
+            } else {
+                statusTempEl.textContent = 'OPTIMAL';
+                statusTempEl.className = 'text-[9px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300';
+                outTempEl.className = 'font-mono-num text-xl font-bold text-amber-400';
+            }
+
+            // Status Efisiensi
+            const statusEffEl = document.getElementById('status-eff');
+            if (state.efficiency >= 87) {
+                statusEffEl.textContent = 'TINGGI';
+                statusEffEl.className = 'text-[9px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300';
+            } else if (state.efficiency >= 81) {
+                statusEffEl.textContent = 'SEDANG';
+                statusEffEl.className = 'text-[9px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300';
+            } else {
+                statusEffEl.textContent = 'RENDAH';
+                statusEffEl.className = 'text-[9px] font-semibold px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300';
+            }
+
+            document.getElementById('regime-badge').textContent = state.regime;
+            document.getElementById('note-dp').textContent = state.bedDP > 11 ? 'ΔP Tinggi (PA Fan ↑)' : (state.bedDP < 5.5 ? 'Bed Tipis' : 'Inventori Normal');
+            document.getElementById('note-ea').textContent = state.excessAir > 35 ? 'Excess Air Tinggi' : (state.excessAir < 8 ? 'Defisit O₂!' : 'Rasio Ideal');
+            document.getElementById('note-ubc').textContent = state.unburnedCarbon > 3.0 ? 'Karbon Sisa Tinggi' : 'Pembakaran Tuntas';
+
+            // Sistem Alarm Operasional (Header + Panel Kanan)
+            const alarmBanner = document.getElementById('alarm-banner');
+            const alarmLabel = document.getElementById('alarm-label');
+            const alarmDot = document.getElementById('alarm-dot');
+            const headerAlarmText = document.getElementById('header-alarm-text');
+            let analysis = '';
+
+            if (temp > 930) {
+                alarmBanner.className = 'rounded-lg px-2.5 py-1.5 bg-rose-500/20 border border-rose-500/50 flex items-center justify-between';
+                alarmLabel.className = 'text-[10px] font-bold text-rose-300';
+                alarmLabel.textContent = '▲ ALARM: CLINKER / OVERHEAT';
+                alarmDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+                headerAlarmText.className = 'text-[10px] text-rose-300 font-semibold';
+                headerAlarmText.textContent = `Peringatan: Suhu Bed Tinggi (${temp}°C) • Risiko Agglomeration`;
+                analysis = `Suhu bed mencapai ${temp}°C akibat suplai batubara berlebih atau kurangnya udara pendingin. Berisiko memicu pelelehan abu (clinker/agglomeration) pada nozzle grid.`;
+            } else if (state.airFlow < 65) {
+                alarmBanner.className = 'rounded-lg px-2.5 py-1.5 bg-amber-500/20 border border-amber-500/50 flex items-center justify-between';
+                alarmLabel.className = 'text-[10px] font-bold text-amber-300';
+                alarmLabel.textContent = '⚠ ALARM: DEFLUIDISASI';
+                alarmDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+                headerAlarmText.className = 'text-[10px] text-amber-300 font-semibold';
+                headerAlarmText.textContent = `Peringatan: Kecepatan Udara Rendah (${state.airFlow}%) • Risiko Slumping`;
+                analysis = `Kecepatan udara primer di bawah batas minimum fluidisasi. Partikel bed mengendap di dasar distributor plate dan sirkulasi siklon terhenti.`;
+            } else if (state.excessAir > 38) {
+                alarmBanner.className = 'rounded-lg px-2.5 py-1.5 bg-cyan-500/20 border border-cyan-500/50 flex items-center justify-between';
+                alarmLabel.className = 'text-[10px] font-bold text-cyan-300';
+                alarmLabel.textContent = '❄ PERINGATAN: EXCESS AIR';
+                alarmDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse';
+                headerAlarmText.className = 'text-[10px] text-cyan-300 font-semibold';
+                headerAlarmText.textContent = `Peringatan: Excess Air Tinggi (${ea}%) • Dry Flue Gas Loss ↑`;
+                analysis = `Aliran udara berlebih membawa panas keluar melalui cerobong (Flue Gas Loss ${loss}%), mendinginkan suhu bed ke ${temp}°C dan menurunkan efisiensi boiler.`;
+            } else {
+                alarmBanner.className = 'rounded-lg px-2.5 py-1.5 bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between';
+                alarmLabel.className = 'text-[10px] font-bold text-emerald-300';
+                alarmLabel.textContent = '● NORMAL OPERATION';
+                alarmDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]';
+                headerAlarmText.className = 'text-[10px] text-emerald-300/90 font-medium';
+                headerAlarmText.textContent = `Status: Operasi Normal • Bed ${temp}°C • Efisiensi ${eff}%`;
+                analysis = `Sirkulasi internal dan eksternal melalui siklon berjalan stabil pada ${temp}°C. Perpindahan panas ke waterwall optimal menghasilkan ${steam} ton/jam uap superheated.`;
+            }
+
+            document.getElementById('analysis-text').textContent = analysis;
+        }
+
+        // Event Listeners Slider
+        sliderBed.addEventListener('input', (e) => {
+            state.bedHeight = parseInt(e.target.value);
+            document.getElementById('val-bed').textContent = `${state.bedHeight} mm`;
+        });
+        sliderAir.addEventListener('input', (e) => {
+            state.airFlow = parseInt(e.target.value);
+            document.getElementById('val-air').textContent = `${state.airFlow} %`;
+            const nm3 = Math.round(state.airFlow * 1850).toLocaleString('id-ID');
+            document.getElementById('air-nm3').textContent = `${nm3} Nm³/jam`;
+        });
+        sliderCoal.addEventListener('input', (e) => {
+            state.coalFlow = parseInt(e.target.value);
+            document.getElementById('val-coal').textContent = `${state.coalFlow} t/jam`;
+        });
+
+        // Preset Kondisi Operasi PLTU
+        window.applyPreset = function(type) {
+            if (type === 'normal_85') {
+                state.bedHeight = 850; state.airFlow = 100; state.coalFlow = 60;
+            } else if (type === 'low_load') {
+                state.bedHeight = 720; state.airFlow = 72; state.coalFlow = 38;
+            } else if (type === 'over_aeration') {
+                state.bedHeight = 820; state.airFlow = 142; state.coalFlow = 52;
+            } else if (type === 'agglomeration') {
+                state.bedHeight = 780; state.airFlow = 82; state.coalFlow = 96;
+            }
+            sliderBed.value = state.bedHeight;
+            sliderAir.value = state.airFlow;
+            sliderCoal.value = state.coalFlow;
+
+            document.getElementById('val-bed').textContent = `${state.bedHeight} mm`;
+            document.getElementById('val-air').textContent = `${state.airFlow} %`;
+            document.getElementById('air-nm3').textContent = `${Math.round(state.airFlow * 1850).toLocaleString('id-ID')} Nm³/jam`;
+            document.getElementById('val-coal').textContent = `${state.coalFlow} t/jam`;
+        };
+
+        window.togglePause = function() {
+            state.isPaused = !state.isPaused;
+            const btn = document.getElementById('btn-pause');
+            btn.textContent = state.isPaused ? '▶' : '⏸';
+        };
+
+        /**
+         * ============================================================================
+         * 2. INISIALISASI SCENE 3D THREE.JS (CFB BOILER GEOMETRY & PARTICLES)
+         * ============================================================================
+         */
+        let scene, camera, renderer, controls;
+        let bedParticles, coalParticles, airParticles, bubbleParticles, cycloneParticles;
+        let bedMaterialColor = new THREE.Color(0xf59e0b);
+        let denseBedGlowMesh, windboxGlowMesh, bedSurfaceMesh;
+
+        // Posisi kamera awal & target agar CFB Boiler (Furnace + Siklon) berada tepat di tengah ruang kosong
+        const DEFAULT_CAM_POS = new THREE.Vector3(2.2, 10.5, 27.5);
+        const DEFAULT_CAM_TARGET = new THREE.Vector3(1.8, 9.6, 0);
+        let cameraTargetPos = DEFAULT_CAM_POS.clone();
+        let cameraLookTarget = DEFAULT_CAM_TARGET.clone();
+        let isCameraTransitioning = false;
+
+        const GEO = {
+            furnaceBottomY: 2.0,    // Dasar Air Distributor Plate
+            taperTopY: 6.5,         // Batas atas zona refractory mengerucut
+            furnaceTopY: 18.0,      // Puncak ruang bakar
+            bottomWidth: 3.4,       // Lebar bawah furnace
+            topWidth: 5.2,          // Lebar atas furnace
+            depth: 4.4,             // Kedalaman furnace (Z)
+            cycloneX: 5.8,          // Posisi X pusat Siklon
+            cycloneY: 14.5,         // Posisi Y pusat Siklon
+            cycloneRadius: 1.65
+        };
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x070b14);
+            scene.fog = new THREE.FogExp2(0x070b14, 0.012);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+            camera.position.copy(DEFAULT_CAM_POS);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.18;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.target.copy(DEFAULT_CAM_TARGET);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 5;
+            controls.maxDistance = 52;
+            controls.maxPolarAngle = Math.PI * 0.88;
+            controls.addEventListener('start', () => { isCameraTransitioning = false; });
+
+            // Pencahayaan Industri
+            const ambientLight = new THREE.AmbientLight(0x334155, 1.45);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.25);
+            dirLight.position.set(15, 25, 20);
+            scene.add(dirLight);
+
+            const backLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+            backLight.position.set(-15, 10, -15);
+            scene.add(backLight);
+
+            const bedPointLight = new THREE.PointLight(0xff6b00, 2.5, 16);
+            bedPointLight.position.set(0, 4.2, 0);
+            bedPointLight.name = 'bedPointLight';
+            scene.add(bedPointLight);
+
+            // Grid Lantai Pabrik
+            const gridHelper = new THREE.GridHelper(44, 44, 0x1e293b, 0x0f172a);
+            gridHelper.position.y = 0;
+            scene.add(gridHelper);
+
+            buildBoilerStructure();
+            buildParticleSystems();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        /**
+         * Membangun Struktur Fisik 3D CFB Boiler (Furnace, Windbox, Coal Chute, SA Ports, Siklon, Loop Seal)
+         */
+        function buildBoilerStructure() {
+            const boilerGroup = new THREE.Group();
+
+            const glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0x94a3b8,
+                transparent: true,
+                opacity: 0.13,
+                roughness: 0.15,
+                metalness: 0.1,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+
+            const frameMat = new THREE.MeshStandardMaterial({
+                color: 0x334155,
+                metalness: 0.75,
+                roughness: 0.35
+            });
+
+            const edgeLineMat = new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.72 });
+
+            // 1. WINDBOX (Kotak Udara Primer di Bawah Grid)
+            const windboxGeo = new THREE.BoxGeometry(GEO.bottomWidth, 1.8, GEO.depth);
+            const windboxMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                metalness: 0.6,
+                roughness: 0.4,
+                transparent: true,
+                opacity: 0.85
+            });
+            const windbox = new THREE.Mesh(windboxGeo, windboxMat);
+            windbox.position.set(0, 1.0, 0);
+            boilerGroup.add(windbox);
+
+            const wbGlowGeo = new THREE.BoxGeometry(GEO.bottomWidth - 0.2, 1.5, GEO.depth - 0.2);
+            windboxGlowMesh = new THREE.Mesh(wbGlowGeo, new THREE.MeshBasicMaterial({
+                color: 0x0284c7,
+                transparent: true,
+                opacity: 0.25
+            }));
+            windboxGlowMesh.position.set(0, 1.0, 0);
+            boilerGroup.add(windboxGlowMesh);
+
+            // Pipa Inlet Primary Air (PA)
+            const paDuctGeo = new THREE.CylinderGeometry(0.55, 0.55, 2.5, 16);
+            paDuctGeo.rotateZ(Math.PI / 2);
+            const paDuct = new THREE.Mesh(paDuctGeo, new THREE.MeshStandardMaterial({ color: 0x0369a1, metalness: 0.6, roughness: 0.3 }));
+            paDuct.position.set(-2.8, 1.0, 0);
+            boilerGroup.add(paDuct);
+
+            // 2. AIR DISTRIBUTOR PLATE & BUBBLE CAP NOZZLE GRID
+            const plateGeo = new THREE.BoxGeometry(GEO.bottomWidth + 0.2, 0.22, GEO.depth + 0.2);
+            const plateMesh = new THREE.Mesh(plateGeo, frameMat);
+            plateMesh.position.set(0, GEO.furnaceBottomY, 0);
+            boilerGroup.add(plateMesh);
+
+            const nozzleGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.26, 8);
+            const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55 });
+            for (let nx = -1.3; nx <= 1.31; nx += 0.52) {
+                for (let nz = -1.7; nz <= 1.71; nz += 0.56) {
+                    const nozzle = new THREE.Mesh(nozzleGeo, nozzleMat);
+                    nozzle.position.set(nx, GEO.furnaceBottomY + 0.18, nz);
+                    boilerGroup.add(nozzle);
+                }
+            }
+
+            // 3. LOWER TAPERED REFRACTORY ZONE (Y = 2.0 hingga 6.5)
+            const lowerGeo = createTaperedBoxGeometry(GEO.bottomWidth, GEO.depth, GEO.topWidth, GEO.depth, GEO.taperTopY - GEO.furnaceBottomY);
+            const lowerMesh = new THREE.Mesh(lowerGeo, glassMat);
+            lowerMesh.position.set(0, (GEO.furnaceBottomY + GEO.taperTopY) / 2, 0);
+            boilerGroup.add(lowerMesh);
+
+            const lowerEdges = new THREE.LineSegments(new THREE.EdgesGeometry(lowerGeo), edgeLineMat);
+            lowerEdges.position.copy(lowerMesh.position);
+            boilerGroup.add(lowerEdges);
+
+            // 4. UPPER FURNACE SHAFT / WATERWALL (Y = 6.5 hingga 18.0)
+            const upperHeight = GEO.furnaceTopY - GEO.taperTopY;
+            const upperGeo = new THREE.BoxGeometry(GEO.topWidth, upperHeight, GEO.depth);
+            const upperMesh = new THREE.Mesh(upperGeo, glassMat);
+            upperMesh.position.set(0, (GEO.taperTopY + GEO.furnaceTopY) / 2, 0);
+            boilerGroup.add(upperMesh);
+
+            const upperEdges = new THREE.LineSegments(new THREE.EdgesGeometry(upperGeo), edgeLineMat);
+            upperEdges.position.copy(upperMesh.position);
+            boilerGroup.add(upperEdges);
+
+            // Pipa Membrane Waterwall di dinding belakang
+            const tubeMat = new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.35 });
+            for (let tx = -2.3; tx <= 2.31; tx += 0.35) {
+                const tubeGeo = new THREE.CylinderGeometry(0.03, 0.03, upperHeight, 6);
+                const tube = new THREE.Mesh(tubeGeo, tubeMat);
+                tube.position.set(tx, (GEO.taperTopY + GEO.furnaceTopY) / 2, -GEO.depth / 2);
+                boilerGroup.add(tube);
+            }
+
+            // 5. COAL FEED CHUTE & HOPPER (Sisi Kiri Bawah)
+            const chuteGeo = new THREE.CylinderGeometry(0.32, 0.38, 2.6, 12);
+            chuteGeo.rotateZ(-Math.PI / 4);
+            const chuteMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 });
+            const chute = new THREE.Mesh(chuteGeo, chuteMat);
+            chute.position.set(-2.6, 4.3, 0);
+            boilerGroup.add(chute);
+
+            const hopperGeo = new THREE.CylinderGeometry(0.65, 0.32, 1.0, 12);
+            const hopper = new THREE.Mesh(hopperGeo, chuteMat);
+            hopper.position.set(-3.45, 5.4, 0);
+            boilerGroup.add(hopper);
+
+            // 6. SECONDARY AIR (SA) PORTS + PANAH ALIRAN UDARA SEKUNDER
+            const saPortGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.8, 10);
+            saPortGeo.rotateZ(Math.PI / 2);
+            const saMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.6 });
+            const arrowConeGeo = new THREE.ConeGeometry(0.16, 0.42, 8);
+
+            [-1.3, 0, 1.3].forEach(zPos => {
+                // Nozzle Kiri & Panah masuk ke kanan
+                const saLeft = new THREE.Mesh(saPortGeo, saMat);
+                saLeft.position.set(-GEO.topWidth / 2 - 0.3, 6.4, zPos);
+                boilerGroup.add(saLeft);
+
+                const arrowLeft = new THREE.Mesh(arrowConeGeo, saMat);
+                arrowLeft.rotation.z = -Math.PI / 2;
+                arrowLeft.position.set(-GEO.topWidth / 2 + 0.45, 6.4, zPos);
+                boilerGroup.add(arrowLeft);
+
+                // Nozzle Kanan & Panah masuk ke kiri
+                const saRight = new THREE.Mesh(saPortGeo, saMat);
+                saRight.position.set(GEO.topWidth / 2 + 0.3, 6.4, zPos);
+                boilerGroup.add(saRight);
+
+                const arrowRight = new THREE.Mesh(arrowConeGeo, saMat);
+                arrowRight.rotation.z = Math.PI / 2;
+                arrowRight.position.set(GEO.topWidth / 2 - 0.45, 6.4, zPos);
+                boilerGroup.add(arrowRight);
+            });
+
+            // 7. HOT CYCLONE SEPARATOR, STANDPIPE & LOOP SEAL
+            const cycloneGroup = new THREE.Group();
+
+            const exitDuctGeo = new THREE.BoxGeometry(2.2, 1.6, 2.2);
+            const exitDuct = new THREE.Mesh(exitDuctGeo, glassMat);
+            exitDuct.position.set(3.5, 16.4, 0);
+            cycloneGroup.add(exitDuct);
+            const exitEdges = new THREE.LineSegments(new THREE.EdgesGeometry(exitDuctGeo), edgeLineMat);
+            exitEdges.position.copy(exitDuct.position);
+            cycloneGroup.add(exitEdges);
+
+            const cycCylGeo = new THREE.CylinderGeometry(GEO.cycloneRadius, GEO.cycloneRadius, 4.5, 24, 1, true);
+            const cycCyl = new THREE.Mesh(cycCylGeo, glassMat);
+            cycCyl.position.set(GEO.cycloneX, 15.0, 0);
+            cycloneGroup.add(cycCyl);
+
+            const cycConeGeo = new THREE.CylinderGeometry(GEO.cycloneRadius, 0.45, 4.2, 24, 1, true);
+            const cycCone = new THREE.Mesh(cycConeGeo, glassMat);
+            cycCone.position.set(GEO.cycloneX, 10.65, 0);
+            cycloneGroup.add(cycCone);
+
+            const vortexGeo = new THREE.CylinderGeometry(0.75, 0.75, 2.5, 16);
+            const vortexMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.3, transparent: true, opacity: 0.7 });
+            const vortex = new THREE.Mesh(vortexGeo, vortexMat);
+            vortex.position.set(GEO.cycloneX, 17.8, 0);
+            cycloneGroup.add(vortex);
+
+            const standpipeGeo = new THREE.CylinderGeometry(0.42, 0.42, 4.8, 16);
+            const standpipe = new THREE.Mesh(standpipeGeo, glassMat);
+            standpipe.position.set(GEO.cycloneX, 6.2, 0);
+            cycloneGroup.add(standpipe);
+
+            const loopSealGeo = new THREE.BoxGeometry(1.8, 1.1, 1.1);
+            const loopSeal = new THREE.Mesh(loopSealGeo, glassMat);
+            loopSeal.position.set(GEO.cycloneX - 0.5, 3.5, 0);
+            cycloneGroup.add(loopSeal);
+
+            const returnLegGeo = new THREE.CylinderGeometry(0.4, 0.4, 2.6, 12);
+            returnLegGeo.rotateZ(Math.PI / 3);
+            const returnLeg = new THREE.Mesh(returnLegGeo, glassMat);
+            returnLeg.position.set(3.4, 3.6, 0);
+            cycloneGroup.add(returnLeg);
+
+            boilerGroup.add(cycloneGroup);
+
+            // 8. GLOW VOLUME DENSE BED & INDIKATOR KETINGGIAN PERMUKAAN BED
+            const denseGlowGeo = new THREE.BoxGeometry(GEO.bottomWidth * 0.96, 1.0, GEO.depth * 0.92);
+            const denseGlowMat = new THREE.MeshBasicMaterial({
+                color: 0xff6b00,
+                transparent: true,
+                opacity: 0.24,
+                depthWrite: false
+            });
+            denseBedGlowMesh = new THREE.Mesh(denseGlowGeo, denseGlowMat);
+            denseBedGlowMesh.position.set(0, GEO.furnaceBottomY + 1.0, 0);
+            boilerGroup.add(denseBedGlowMesh);
+
+            // Garis batas permukaan Dense Bed yang bergerak naik-turun sesuai slider Ketinggian Bed
+            const surfGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.0, 0.04, GEO.depth * 0.94));
+            bedSurfaceMesh = new THREE.LineSegments(surfGeo, new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 }));
+            boilerGroup.add(bedSurfaceMesh);
+
+            scene.add(boilerGroup);
+        }
+
+        function createTaperedBoxGeometry(wBot, dBot, wTop, dTop, height) {
+            const geo = new THREE.BufferGeometry();
+            const hy = height / 2;
+            const xb = wBot / 2, zb = dBot / 2;
+            const xt = wTop / 2, zt = dTop / 2;
+
+            const vertices = new Float32Array([
+                -xb, -hy,  zb,   xb, -hy,  zb,   xb, -hy, -zb,  -xb, -hy, -zb,
+                -xt,  hy,  zt,   xt,  hy,  zt,   xt,  hy, -zt,  -xt,  hy, -zt
+            ]);
+
+            const indices = [
+                0, 1, 5,  0, 5, 4,
+                1, 2, 6,  1, 6, 5,
+                2, 3, 7,  2, 7, 6,
+                3, 0, 4,  3, 4, 7
+            ];
+
+            geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function createGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            grad.addColorStop(0.4, 'rgba(255, 255, 255, 0.85)');
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 32, 32);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        /**
+         * Membangun Sistem Partikel Dinamis 3D:
+         * Bed Material, Coal Particles, Air & Flue Gas, Fluidization Bubbles, dan Cyclone Recirculation
+         */
+        function buildParticleSystems() {
+            const spriteTex = createGlowTexture();
+
+            // A. BED MATERIAL PARTICLES (1.800 Partikel)
+            const bedCount = 1800;
+            const bedGeo = new THREE.BufferGeometry();
+            const bedPos = new Float32Array(bedCount * 3);
+            const bedVel = new Float32Array(bedCount * 3);
+            const bedPhase = new Float32Array(bedCount);
+
+            for (let i = 0; i < bedCount; i++) {
+                bedPos[i * 3] = (Math.random() - 0.5) * 3.2;
+                bedPos[i * 3 + 1] = GEO.furnaceBottomY + Math.random() * 4.5;
+                bedPos[i * 3 + 2] = (Math.random() - 0.5) * 4.0;
+                bedVel[i * 3 + 1] = (Math.random() - 0.3) * 0.05;
+                bedPhase[i] = Math.random() * Math.PI * 2;
+            }
+            bedGeo.setAttribute('position', new THREE.BufferAttribute(bedPos, 3));
+            bedGeo.userData = { vel: bedVel, phase: bedPhase };
+
+            const bedMat = new THREE.PointsMaterial({
+                color: 0xf59e0b,
+                size: 0.24,
+                map: spriteTex,
+                transparent: true,
+                opacity: 0.9,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            bedParticles = new THREE.Points(bedGeo, bedMat);
+            scene.add(bedParticles);
+
+            // B. COAL PARTICLES (550 Partikel)
+            const coalCount = 550;
+            const coalGeo = new THREE.BufferGeometry();
+            const coalPos = new Float32Array(coalCount * 3);
+            const coalColors = new Float32Array(coalCount * 3);
+            const coalAge = new Float32Array(coalCount);
+
+            for (let i = 0; i < coalCount; i++) {
+                resetCoalParticle(coalPos, coalColors, coalAge, i, true);
+            }
+            coalGeo.setAttribute('position', new THREE.BufferAttribute(coalPos, 3));
+            coalGeo.setAttribute('color', new THREE.BufferAttribute(coalColors, 3));
+            coalGeo.userData = { age: coalAge };
+
+            const coalMat = new THREE.PointsMaterial({
+                size: 0.32,
+                map: spriteTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.95,
+                depthWrite: false
+            });
+            coalParticles = new THREE.Points(coalGeo, coalMat);
+            scene.add(coalParticles);
+
+            // C. AIR & FLUE GAS PARTICLES (900 Partikel)
+            const airCount = 900;
+            const airGeo = new THREE.BufferGeometry();
+            const airPos = new Float32Array(airCount * 3);
+            const airColors = new Float32Array(airCount * 3);
+            const airType = new Uint8Array(airCount);
+
+            for (let i = 0; i < airCount; i++) {
+                const isSA = i > airCount * 0.65;
+                airType[i] = isSA ? 1 : 0;
+                airPos[i * 3] = (Math.random() - 0.5) * 3.4;
+                airPos[i * 3 + 1] = isSA ? (6.4 + Math.random() * 11) : (0.5 + Math.random() * 17);
+                airPos[i * 3 + 2] = (Math.random() - 0.5) * 3.8;
+                airColors[i * 3] = 0.1;
+                airColors[i * 3 + 1] = 0.85;
+                airColors[i * 3 + 2] = 1.0;
+            }
+            airGeo.setAttribute('position', new THREE.BufferAttribute(airPos, 3));
+            airGeo.setAttribute('color', new THREE.BufferAttribute(airColors, 3));
+            airGeo.userData = { type: airType };
+
+            const airMat = new THREE.PointsMaterial({
+                size: 0.22,
+                map: spriteTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.65,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            airParticles = new THREE.Points(airGeo, airMat);
+            scene.add(airParticles);
+
+            // D. FLUIDIZATION BUBBLES (120 Gelembung Udara Besar di Zona Dense Bed)
+            const bubbleCount = 120;
+            const bubGeo = new THREE.BufferGeometry();
+            const bubPos = new Float32Array(bubbleCount * 3);
+            for (let i = 0; i < bubbleCount; i++) {
+                bubPos[i * 3] = (Math.random() - 0.5) * 3.0;
+                bubPos[i * 3 + 1] = GEO.furnaceBottomY + Math.random() * 3.5;
+                bubPos[i * 3 + 2] = (Math.random() - 0.5) * 3.6;
+            }
+            bubGeo.setAttribute('position', new THREE.BufferAttribute(bubPos, 3));
+            const bubMat = new THREE.PointsMaterial({
+                color: 0x38bdf8,
+                size: 0.48,
+                map: spriteTex,
+                transparent: true,
+                opacity: 0.42,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            bubbleParticles = new THREE.Points(bubGeo, bubMat);
+            scene.add(bubbleParticles);
+
+            // E. CYCLONE & LOOP SEAL RECIRCULATION PARTICLES (450 Partikel)
+            const cycCount = 450;
+            const cycGeo = new THREE.BufferGeometry();
+            const cycPos = new Float32Array(cycCount * 3);
+            const cycProgress = new Float32Array(cycCount);
+
+            for (let i = 0; i < cycCount; i++) {
+                cycProgress[i] = Math.random();
+                updateCycloneParticlePos(cycPos, i, cycProgress[i]);
+            }
+            cycGeo.setAttribute('position', new THREE.BufferAttribute(cycPos, 3));
+            cycGeo.userData = { progress: cycProgress };
+
+            const cycMat = new THREE.PointsMaterial({
+                color: 0xf97316,
+                size: 0.23,
+                map: spriteTex,
+                transparent: true,
+                opacity: 0.85,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            cycloneParticles = new THREE.Points(cycGeo, cycMat);
+            scene.add(cycloneParticles);
+        }
+
+        function resetCoalParticle(pos, colors, age, idx, randomInit = false) {
+            const spread = randomInit ? Math.random() : Math.random() * 0.15;
+            pos[idx * 3] = -2.1 + spread * 3.8;
+            pos[idx * 3 + 1] = 4.0 + (Math.random() - 0.5) * 0.4 + (randomInit ? Math.random() * 8 : 0);
+            pos[idx * 3 + 2] = (Math.random() - 0.5) * 2.5;
+            age[idx] = randomInit ? Math.random() : 0.0;
+
+            colors[idx * 3] = 0.14;
+            colors[idx * 3 + 1] = 0.11;
+            colors[idx * 3 + 2] = 0.10;
+        }
+
+        function updateCycloneParticlePos(pos, idx, t) {
+            if (t < 0.15) {
+                const localT = t / 0.15;
+                pos[idx * 3] = 2.4 + localT * (GEO.cycloneX - 2.4);
+                pos[idx * 3 + 1] = 16.4 + Math.sin(localT * Math.PI) * 0.3;
+                pos[idx * 3 + 2] = (Math.random() - 0.5) * 1.2;
+            } else if (t < 0.65) {
+                const localT = (t - 0.15) / 0.50;
+                const angle = localT * Math.PI * 8 + idx;
+                const radius = localT < 0.5 ? (GEO.cycloneRadius * 0.82) : (GEO.cycloneRadius * 0.82 * (1 - (localT - 0.5) * 1.5));
+                pos[idx * 3] = GEO.cycloneX + Math.cos(angle) * Math.max(0.25, radius);
+                pos[idx * 3 + 1] = 16.5 - localT * 7.8;
+                pos[idx * 3 + 2] = Math.sin(angle) * Math.max(0.25, radius);
+            } else if (t < 0.85) {
+                const localT = (t - 0.65) / 0.20;
+                pos[idx * 3] = GEO.cycloneX + (Math.random() - 0.5) * 0.35;
+                pos[idx * 3 + 1] = 8.7 - localT * 5.2;
+                pos[idx * 3 + 2] = (Math.random() - 0.5) * 0.35;
+            } else {
+                const localT = (t - 0.85) / 0.15;
+                pos[idx * 3] = GEO.cycloneX - localT * (GEO.cycloneX - 1.8);
+                pos[idx * 3 + 1] = 3.5 + localT * 0.8;
+                pos[idx * 3 + 2] = (Math.random() - 0.5) * 0.5;
+            }
+        }
+
+        function getFurnaceHalfWidthAtY(y) {
+            if (y <= GEO.furnaceBottomY) return GEO.bottomWidth * 0.46;
+            if (y >= GEO.taperTopY) return GEO.topWidth * 0.46;
+            const ratio = (y - GEO.furnaceBottomY) / (GEO.taperTopY - GEO.furnaceBottomY);
+            const w = GEO.bottomWidth + ratio * (GEO.topWidth - GEO.bottomWidth);
+            return w * 0.46;
+        }
+
+        /**
+         * ============================================================================
+         * 3. LOOP ANIMASI & UPDATE VISUAL REAL-TIME
+         * ============================================================================
+         */
+        let clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            updateThermodynamics(elapsed);
+
+            if (!state.isPaused) {
+                updateParticlesVisuals(dt, elapsed);
+            }
+
+            if (isCameraTransitioning) {
+                camera.position.lerp(cameraTargetPos, 0.08);
+                controls.target.lerp(cameraLookTarget, 0.08);
+                if (camera.position.distanceTo(cameraTargetPos) < 0.08) {
+                    isCameraTransitioning = false;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function updateParticlesVisuals(dt, elapsed) {
+            const normBed = (state.bedHeight - 400) / 1000; // 0.0 .. 1.0
+            const normAir = state.airFlow / 100;            // 0.5 .. 1.5
+            const normCoal = state.coalFlow / 100;          // 0.2 .. 1.0
+            const tempNorm = Math.max(0, Math.min(1, (state.bedTemp - 600) / 400));
+
+            // Perubahan warna pijar (emissive glow) halus: cokelat hangat (<750°C) -> oranye menyala (820-900°C) -> kuning-putih (>950°C)
+            const warmBrown = new THREE.Color(0x92400e);
+            const brightOrange = new THREE.Color(0xf97316);
+            const whiteYellow = new THREE.Color(0xfef08a);
+
+            if (tempNorm < 0.65) {
+                bedMaterialColor.lerpColors(warmBrown, brightOrange, tempNorm / 0.65);
+            } else {
+                bedMaterialColor.lerpColors(brightOrange, whiteYellow, (tempNorm - 0.65) / 0.35);
+            }
+
+            bedParticles.material.color.copy(bedMaterialColor);
+            cycloneParticles.material.color.copy(bedMaterialColor);
+
+            // Tinggi visual Dense Bed menyesuaikan slider Ketinggian Bed Material
+            const denseHeight = 1.2 + normBed * 3.1 + (normAir - 0.5) * 0.65;
+            const bedTopY = GEO.furnaceBottomY + denseHeight;
+            const midBedWidth = getFurnaceHalfWidthAtY(GEO.furnaceBottomY + denseHeight * 0.5) * 2.02;
+            const topBedWidth = getFurnaceHalfWidthAtY(bedTopY) * 2.04;
+
+            denseBedGlowMesh.scale.set(midBedWidth / (GEO.bottomWidth * 0.96), denseHeight, 1);
+            denseBedGlowMesh.position.y = GEO.furnaceBottomY + denseHeight / 2;
+            denseBedGlowMesh.material.color.copy(bedMaterialColor);
+            denseBedGlowMesh.material.opacity = 0.14 + tempNorm * 0.25;
+
+            bedSurfaceMesh.scale.set(topBedWidth, 1, 1);
+            bedSurfaceMesh.position.y = bedTopY;
+            bedSurfaceMesh.material.color.copy(bedMaterialColor);
+
+            const bedLight = scene.getObjectByName('bedPointLight');
+            if (bedLight) {
+                bedLight.color.copy(bedMaterialColor);
+                bedLight.intensity = 1.1 + tempNorm * 2.6;
+            }
+
+            windboxGlowMesh.material.opacity = 0.1 + normAir * 0.25;
+
+            // 1. UPDATE BED MATERIAL PARTICLES
+            const bPos = bedParticles.geometry.attributes.position.array;
+            const bVel = bedParticles.geometry.userData.vel;
+            const bPhase = bedParticles.geometry.userData.phase;
+            const bedCount = bPos.length / 3;
+            const turbulence = 0.4 + normAir * 1.45;
+
+            for (let i = 0; i < bedCount; i++) {
+                const idx = i * 3;
+                let x = bPos[idx];
+                let y = bPos[idx + 1];
+                let z = bPos[idx + 2];
+
+                const isCirculatingParticle = (i % 4 === 0) && (state.airFlow >= 70);
+
+                if (isCirculatingParticle) {
+                    y += (2.5 + normAir * 4.5) * dt;
+                    x += Math.sin(elapsed * 4 + bPhase[i]) * 0.8 * dt;
+                    z += Math.cos(elapsed * 3.5 + bPhase[i]) * 0.8 * dt;
+
+                    if (y > 15.0) x += 2.2 * dt;
+                    if (y > GEO.furnaceTopY - 0.4) {
+                        y = GEO.furnaceBottomY + Math.random() * 1.5;
+                        x = (Math.random() - 0.5) * 2.8;
+                    }
+                } else {
+                    const bubbleWave = Math.sin(elapsed * (4 + normAir * 4) + bPhase[i] + x * 1.5);
+                    bVel[idx + 1] += (bubbleWave * turbulence * 0.18 - 0.09) * dt * 15;
+
+                    if (y > bedTopY) {
+                        bVel[idx + 1] -= 0.28 * dt * 12;
+                    }
+                    bVel[idx + 1] *= 0.94;
+
+                    y += bVel[idx + 1];
+                    x += Math.cos(elapsed * 3 + bPhase[i]) * turbulence * 0.45 * dt;
+                    z += Math.sin(elapsed * 3.2 + bPhase[i]) * turbulence * 0.45 * dt;
+
+                    if (y < GEO.furnaceBottomY + 0.15) {
+                        y = GEO.furnaceBottomY + 0.15;
+                        bVel[idx + 1] = Math.abs(bVel[idx + 1]) * 0.6 + Math.random() * 0.05;
+                    }
+                }
+
+                const halfW = getFurnaceHalfWidthAtY(y);
+                const halfD = GEO.depth * 0.45;
+                if (x > halfW) x = halfW;
+                if (x < -halfW) x = -halfW;
+                if (z > halfD) z = halfD;
+                if (z < -halfD) z = -halfD;
+
+                bPos[idx] = x;
+                bPos[idx + 1] = y;
+                bPos[idx + 2] = z;
+            }
+            bedParticles.geometry.attributes.position.needsUpdate = true;
+
+            // 2. UPDATE COAL PARTICLES
+            const cPos = coalParticles.geometry.attributes.position.array;
+            const cCol = coalParticles.geometry.attributes.color.array;
+            const cAge = coalParticles.geometry.userData.age;
+            const coalCount = cPos.length / 3;
+            const activeCoalCount = Math.floor(coalCount * (0.25 + normCoal * 0.75));
+
+            for (let i = 0; i < coalCount; i++) {
+                const idx = i * 3;
+                if (i > activeCoalCount) {
+                    cPos[idx + 1] = -50;
+                    continue;
+                }
+                if (cPos[idx + 1] < 0) {
+                    resetCoalParticle(cPos, cCol, cAge, i, true);
+                }
+
+                const burnRate = (0.14 + tempNorm * 0.22) * (0.6 + normAir * 0.4);
+                cAge[i] += burnRate * dt;
+
+                let x = cPos[idx];
+                let y = cPos[idx + 1];
+                let z = cPos[idx + 2];
+
+                if (cAge[i] < 0.25) {
+                    x += (2.2 + normAir) * dt;
+                    y += (Math.sin(elapsed * 8 + i) * 0.8) * dt;
+                } else {
+                    y += (1.8 + normAir * 3.8) * dt;
+                    x += Math.sin(elapsed * 5 + i) * 1.1 * dt;
+                    z += Math.cos(elapsed * 4.5 + i) * 1.1 * dt;
+                }
+
+                const halfW = getFurnaceHalfWidthAtY(y);
+                if (x > halfW) x = halfW;
+                if (x < -halfW) x = -halfW;
+
+                cPos[idx] = x;
+                cPos[idx + 1] = y;
+                cPos[idx + 2] = z;
+
+                const age = cAge[i];
+                if (age < 0.2) {
+                    cCol[idx] = 0.16; cCol[idx + 1] = 0.12; cCol[idx + 2] = 0.11;
+                } else if (age < 0.65) {
+                    const t = (age - 0.2) / 0.45;
+                    cCol[idx] = 0.2 + t * 0.8;
+                    cCol[idx + 1] = 0.1 + t * 0.35;
+                    cCol[idx + 2] = 0.05;
+                } else {
+                    const t = (age - 0.65) / 0.35;
+                    cCol[idx] = 1.0;
+                    cCol[idx + 1] = 0.45 + t * 0.45;
+                    cCol[idx + 2] = t * 0.35;
+                }
+
+                if (cAge[i] >= 1.0 || y > GEO.furnaceTopY - 0.3) {
+                    resetCoalParticle(cPos, cCol, cAge, i, false);
+                }
+            }
+            coalParticles.geometry.attributes.position.needsUpdate = true;
+            coalParticles.geometry.attributes.color.needsUpdate = true;
+
+            // 3. UPDATE AIR & FLUE GAS PARTICLES
+            const aPos = airParticles.geometry.attributes.position.array;
+            const aCol = airParticles.geometry.attributes.color.array;
+            const aType = airParticles.geometry.userData.type;
+            const airCount = aPos.length / 3;
+            const activeAirCount = Math.floor(airCount * (0.4 + (normAir - 0.5) * 0.6));
+
+            for (let i = 0; i < airCount; i++) {
+                const idx = i * 3;
+                if (i > activeAirCount) {
+                    aPos[idx + 1] = -50;
+                    continue;
+                }
+                if (aPos[idx + 1] < 0) {
+                    aPos[idx + 1] = aType[i] === 1 ? 6.4 : 0.6;
+                }
+
+                const speed = (3.5 + normAir * 5.5);
+                aPos[idx + 1] += speed * dt;
+
+                if (aType[i] === 1 && aPos[idx + 1] < 8.0) {
+                    aPos[idx] *= 0.92;
+                } else {
+                    aPos[idx] += Math.sin(elapsed * 4 + i) * 0.4 * dt;
+                }
+
+                if (aPos[idx + 1] > 15.5) {
+                    aPos[idx] += 3.2 * dt;
+                }
+
+                const y = aPos[idx + 1];
+                if (y < 4.2 && aType[i] === 0) {
+                    aCol[idx] = 0.05; aCol[idx + 1] = 0.85; aCol[idx + 2] = 1.0;
+                } else if (y < 7.2 && aType[i] === 1) {
+                    aCol[idx] = 0.1; aCol[idx + 1] = 0.9; aCol[idx + 2] = 0.95;
+                } else {
+                    const heatBlend = Math.min(1, (y - 4.0) / 5.0);
+                    aCol[idx] = 0.1 + heatBlend * 0.9;
+                    aCol[idx + 1] = 0.85 - heatBlend * (0.45 - tempNorm * 0.25);
+                    aCol[idx + 2] = 1.0 - heatBlend * 0.9;
+                }
+
+                if (y > GEO.furnaceTopY - 0.2 || aPos[idx] > GEO.cycloneX) {
+                    if (aType[i] === 1) {
+                        const side = (i % 2 === 0) ? -1 : 1;
+                        aPos[idx] = side * (GEO.topWidth * 0.48);
+                        aPos[idx + 1] = 6.4 + (Math.random() - 0.5) * 0.2;
+                        aPos[idx + 2] = (Math.random() - 0.5) * 3.0;
+                    } else {
+                        aPos[idx] = (Math.random() - 0.5) * (GEO.bottomWidth * 0.85);
+                        aPos[idx + 1] = 0.6 + Math.random() * 0.5;
+                        aPos[idx + 2] = (Math.random() - 0.5) * (GEO.depth * 0.85);
+                    }
+                }
+            }
+            airParticles.geometry.attributes.position.needsUpdate = true;
+            airParticles.geometry.attributes.color.needsUpdate = true;
+
+            // 4. UPDATE FLUIDIZATION BUBBLES (Gelembung Udara di Dense Bed)
+            const bubPos = bubbleParticles.geometry.attributes.position.array;
+            const bubCount = bubPos.length / 3;
+            for (let i = 0; i < bubCount; i++) {
+                const idx = i * 3;
+                bubPos[idx + 1] += (1.8 + normAir * 3.2) * dt;
+                bubPos[idx] += Math.sin(elapsed * 6 + i) * 0.6 * dt;
+                if (bubPos[idx + 1] > bedTopY + 0.3) {
+                    bubPos[idx + 1] = GEO.furnaceBottomY + 0.2;
+                    bubPos[idx] = (Math.random() - 0.5) * (GEO.bottomWidth * 0.8);
+                    bubPos[idx + 2] = (Math.random() - 0.5) * (GEO.depth * 0.8);
+                }
+            }
+            bubbleParticles.geometry.attributes.position.needsUpdate = true;
+            bubbleParticles.material.size = 0.35 + normAir * 0.22;
+
+            // 5. UPDATE CYCLONE & LOOP SEAL RECIRCULATION
+            const cycPos = cycloneParticles.geometry.attributes.position.array;
+            const cycProg = cycloneParticles.geometry.userData.progress;
+            const cycCount = cycProg.length;
+            const cycSpeed = 0.12 + Math.max(0, normAir - 0.5) * 0.28;
+
+            for (let i = 0; i < cycCount; i++) {
+                cycProg[i] += cycSpeed * dt;
+                if (cycProg[i] >= 1.0) {
+                    cycProg[i] -= 1.0;
+                }
+                updateCycloneParticlePos(cycPos, i, cycProg[i]);
+            }
+            cycloneParticles.geometry.attributes.position.needsUpdate = true;
+        }
+
+        /**
+         * Preset Sudut Kamera 3D Lengkap
+         */
+        window.setCameraView = function(view) {
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-600', 'text-white');
+                btn.classList.add('text-slate-300');
+            });
+            const activeBtn = document.getElementById(`cam-${view}`);
+            if (activeBtn && view !== 'reset') {
+                activeBtn.classList.add('bg-sky-600', 'text-white');
+                activeBtn.classList.remove('text-slate-300');
+            }
+
+            if (view === 'front' || view === 'reset') {
+                cameraTargetPos.copy(DEFAULT_CAM_POS);
+                cameraLookTarget.copy(DEFAULT_CAM_TARGET);
+                if (view === 'reset') {
+                    document.getElementById('cam-front').classList.add('bg-sky-600', 'text-white');
+                    document.getElementById('cam-front').classList.remove('text-slate-300');
+                }
+            } else if (view === 'side') {
+                cameraTargetPos.set(-22.0, 10.5, 4.0);
+                cameraLookTarget.set(1.5, 9.5, 0);
+            } else if (view === 'bed') {
+                cameraTargetPos.set(6.5, 4.8, 11.5);
+                cameraLookTarget.set(-0.2, 4.1, 0);
+            } else if (view === 'cyclone') {
+                cameraTargetPos.set(12.5, 13.5, 13.5);
+                cameraLookTarget.set(4.5, 12.0, 0);
+            }
+            isCameraTransitioning = true;
+        };
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.onload = function() {
+            initThreeJS();
+            drawSparklines();
+            animate();
+        };
+    </script>
+</body>
+</html>

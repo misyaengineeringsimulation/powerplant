@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi 3D Kompresor Turbin Gas - Pembelajaran Interaktif</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#080d17',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #080d17;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.8);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 1);
+        }
+        /* Glassmorphism panel */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.6);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+        }
+        /* 3D Label Styling */
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            z-index: 10;
+        }
+        .label-tag {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            color: #f8fafc;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .label-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: #38bdf8;
+            box-shadow: 0 0 6px #38bdf8;
+        }
+        /* Range Slider Custom */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 2px;
+        }
+        /* Pulse animation for danger */
+        @keyframes surge-flash {
+            0%, 100% { box-shadow: inset 0 0 0px rgba(239, 68, 68, 0); }
+            50% { box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.35); }
+        }
+        .surge-alert-bg {
+            animation: surge-flash 0.7s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:h-screen lg:overflow-hidden select-none">
+
+    <!-- HEADER BAR -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950/90 px-4 flex items-center justify-between z-30 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                <i data-lucide="fan" class="w-5 h-5 text-white animate-spin" style="animation-duration: 8s;"></i>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold tracking-wide text-white flex items-center gap-2">
+                    AERO-SIM 3D
+                    <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/30 font-mono">Modul Turbin Gas</span>
+                </h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Simulasi Dinamika Aliran Kompresor Aksial (Normal, Stall & Surge)</p>
+            </div>
+        </div>
+
+        <!-- Status Badge Top Right -->
+        <div class="flex items-center gap-3">
+            <div id="global-status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold transition-all duration-300">
+                <span id="global-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span id="global-status-text">KONDISI STABIL (NORMAL)</span>
+            </div>
+            <button id="btn-audio-toggle" title="Suara Simulasi Mesin" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+                <i data-lucide="volume-x" id="icon-audio" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <main class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+
+        <!-- LEFT SIDEBAR: MODE SELECTION & EDUCATIONAL PANEL -->
+        <aside class="w-full lg:w-[360px] xl:w-[390px] p-3 lg:p-4 flex flex-col gap-3 z-20 lg:h-full lg:overflow-y-auto shrink-0">
+            
+            <!-- 1. Mode Selection Card -->
+            <div class="glass-panel rounded-xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="sliders" class="w-3.5 h-3.5 text-sky-400"></i>
+                        Pemilihan Kondisi Operasi
+                    </h2>
+                    <span class="text-[10px] font-mono text-slate-500">PRESET MODE</span>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5">
+                    <!-- Normal Mode Button -->
+                    <button id="btn-mode-normal" onclick="setMode('normal')" class="mode-btn group relative flex items-center justify-between p-3 rounded-xl border-2 border-sky-500 bg-sky-500/15 text-left transition-all duration-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400">
+                                <i data-lucide="wind" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-white">1. Normal Operation</div>
+                                <div class="text-[11px] text-sky-200/80">Aliran laminar aksial stabil, efisiensi puncak</div>
+                            </div>
+                        </div>
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+                    </button>
+
+                    <!-- Stall Mode Button -->
+                    <button id="btn-mode-stall" onclick="setMode('stall')" class="mode-btn group relative flex items-center justify-between p-3 rounded-xl border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800/80 text-left transition-all duration-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                                <i data-lucide="tornado" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-slate-200 group-hover:text-white">2. Compressor Stall</div>
+                                <div class="text-[11px] text-slate-400">Pemisahan aliran lokal & sel stall berputar</div>
+                            </div>
+                        </div>
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-600 group-hover:bg-amber-400 transition"></span>
+                    </button>
+
+                    <!-- Surge Mode Button -->
+                    <button id="btn-mode-surge" onclick="setMode('surge')" class="mode-btn group relative flex items-center justify-between p-3 rounded-xl border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800/80 text-left transition-all duration-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                                <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-slate-200 group-hover:text-white">3. Surge Event (Bahaya)</div>
+                                <div class="text-[11px] text-slate-400">Hembusan balik total & osilasi tekanan ekstrem</div>
+                            </div>
+                        </div>
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-600 group-hover:bg-rose-500 transition"></span>
+                    </button>
+                </div>
+
+                <!-- Interactive Mass Flow / Throttle Slider -->
+                <div class="mt-4 pt-3.5 border-t border-slate-700/60">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="throttle-slider" class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="gauge" class="w-3.5 h-3.5 text-sky-400"></i>
+                            Simulasi Bukaan Katup / Mass Flow
+                        </label>
+                        <span id="slider-val-label" class="text-xs font-mono font-bold text-sky-400">100% (Optimal)</span>
+                    </div>
+                    <input type="range" id="throttle-slider" min="15" max="115" value="92" class="w-full">
+                    <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                        <span class="text-rose-400">◄ Surge (&lt;45%)</span>
+                        <span class="text-amber-400">Stall (45-70%)</span>
+                        <span class="text-emerald-400">Normal (&gt;70%) ►</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Educational Explanation Card -->
+            <div id="edu-card" class="glass-panel rounded-xl p-4 flex-1 flex flex-col justify-between border-l-4 border-l-sky-500 transition-colors duration-300">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span id="edu-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">
+                            Analisis Aerodinamika
+                        </span>
+                        <i data-lucide="book-open" class="w-4 h-4 text-slate-400"></i>
+                    </div>
+                    <h3 id="edu-title" class="text-base font-bold text-white mb-2">Operasi Normal (Design Point)</h3>
+                    <p id="edu-desc" class="text-xs text-slate-300 leading-relaxed mb-3">
+                        Pada kondisi normal, sudut serang (<i>angle of attack</i>) udara yang masuk ke sudu rotor dan stator berada pada rentang desain ideal. Udara terkompresi secara bertahap di setiap tingkat (<i>stage</i>) dari tekanan rendah ke tinggi tanpa pemisahan aliran.
+                    </p>
+                    
+                    <div class="space-y-2 bg-slate-900/70 p-3 rounded-lg border border-slate-800 text-xs">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="check-circle-2" id="edu-icon-1" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                            <div>
+                                <span class="font-semibold text-slate-200">Karakteristik Aliran:</span>
+                                <span id="edu-flow" class="text-slate-400 block">Aksial mulus, kecepatan aksial terjaga, peningkatan tekanan stabil per stage.</span>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="activity" id="edu-icon-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                            <div>
+                                <span class="font-semibold text-slate-200">Dampak Mekanikal & Efisiensi:</span>
+                                <span id="edu-impact" class="text-slate-400 block">Efisiensi isentropik tinggi (86–89%), beban vibrasi minimal pada bantalan rotor.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Legend Airflow Particles -->
+                <div class="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span> Aliran Normal</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Turbulensi Stall</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Aliran Balik (Surge)</span>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- CENTER VIEWPORT: 3D INTERACTIVE CANVAS -->
+        <section id="canvas-wrapper" class="relative flex-1 min-h-[420px] lg:h-full bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 overflow-hidden">
+            <!-- Three.js Mount Point -->
+            <div id="three-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+            <!-- 3D Floating HTML Labels Container -->
+            <div id="labels-container" class="inset-0 pointer-events-none overflow-hidden">
+                <!-- Labels injected dynamically via JS -->
+            </div>
+
+            <!-- Top Overlay Info Pill -->
+            <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <div class="glass-panel px-3 py-1.5 rounded-lg text-[11px] text-slate-300 flex items-center gap-2 pointer-events-auto">
+                    <i data-lucide="mouse-pointer-2" class="w-3.5 h-3.5 text-sky-400"></i>
+                    <span><b>Klik & Geser:</b> Putar 3D &bull; <b>Scroll:</b> Zoom &bull; <b>Klik Kanan:</b> Geser Posisi</span>
+                </div>
+
+                <!-- Quick Stage Indicator -->
+                <div id="surge-warning-banner" class="hidden glass-panel border-rose-500/80 bg-rose-950/80 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-300 flex items-center gap-2 animate-bounce">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400"></i>
+                    <span>PERINGATAN: COMPRESSOR SURGE! ALIRAN BERBALIK!</span>
+                </div>
+            </div>
+
+            <!-- Bottom 3D View Controls Toolbar -->
+            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 glass-panel px-3 py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 z-20 shadow-2xl">
+                <button id="toggle-casing" onclick="toggleCasing()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-medium hover:bg-sky-500/30 transition">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Casing Potongan</span>
+                </button>
+
+                <button id="toggle-labels" onclick="toggleLabels()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-medium hover:bg-sky-500/30 transition">
+                    <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Label 3D</span>
+                </button>
+
+                <button id="toggle-pause" onclick="togglePause()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+                    <i data-lucide="pause" id="icon-pause" class="w-3.5 h-3.5"></i>
+                    <span id="text-pause" class="hidden sm:inline">Jeda</span>
+                </button>
+
+                <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+
+                <button onclick="resetCamera()" title="Reset Posisi Kamera" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Reset Kamera</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- RIGHT SIDEBAR: COMPRESSOR MAP & LIVE TELEMETRY -->
+        <aside class="w-full lg:w-[370px] xl:w-[400px] p-3 lg:p-4 flex flex-col gap-3 z-20 lg:h-full lg:overflow-y-auto shrink-0">
+            
+            <!-- 1. Real-time Telemetry Grid -->
+            <div class="glass-panel rounded-xl p-3.5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 text-sky-400"></i>
+                        Telemetri Kompresor Real-Time
+                    </h2>
+                    <span class="flex items-center gap-1 text-[10px] font-mono text-emerald-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> LIVE
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <!-- Pressure Ratio -->
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase font-semibold">Pressure Ratio (PR)</div>
+                        <div class="flex items-baseline gap-1 mt-0.5">
+                            <span id="val-pr" class="text-xl font-mono font-bold text-sky-400">12.4</span>
+                            <span class="text-[10px] font-mono text-slate-500">P2/P1</span>
+                        </div>
+                    </div>
+
+                    <!-- Mass Flow -->
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase font-semibold">Mass Flow Rate</div>
+                        <div class="flex items-baseline gap-1 mt-0.5">
+                            <span id="val-flow" class="text-xl font-mono font-bold text-cyan-400">68.5</span>
+                            <span class="text-[10px] font-mono text-slate-500">kg/s</span>
+                        </div>
+                    </div>
+
+                    <!-- Rotor RPM -->
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase font-semibold">Kecepatan Rotor</div>
+                        <div class="flex items-baseline gap-1 mt-0.5">
+                            <span id="val-rpm" class="text-xl font-mono font-bold text-indigo-400">14,200</span>
+                            <span class="text-[10px] font-mono text-slate-500">RPM</span>
+                        </div>
+                    </div>
+
+                    <!-- Isentropic Efficiency -->
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase font-semibold">Efisiensi Isentropik</div>
+                        <div class="flex items-baseline gap-1 mt-0.5">
+                            <span id="val-eff" class="text-xl font-mono font-bold text-emerald-400">88.2%</span>
+                            <span class="text-[10px] font-mono text-slate-500">&eta;<sub>c</sub></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Compressor Performance Map (Interactive Canvas) -->
+            <div class="glass-panel rounded-xl p-3.5 flex-1 flex flex-col min-h-[300px]">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="trending-up" class="w-3.5 h-3.5 text-sky-400"></i>
+                            Compressor Performance Map
+                        </h2>
+                        <p class="text-[10px] text-slate-400">Kurva Karakteristik Rasio Tekanan vs Laju Aliran</p>
+                    </div>
+                </div>
+
+                <!-- Canvas Container -->
+                <div class="relative flex-1 w-full min-h-[220px] bg-slate-950/90 rounded-lg border border-slate-800 overflow-hidden">
+                    <canvas id="compressor-map-canvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- Map Legend & Reading Guide -->
+                <div class="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-slate-400 bg-slate-900/60 p-2 rounded-lg border border-slate-800/80">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-0.5 bg-rose-500 inline-block"></span>
+                        <span>Surge Line (Batas Stabil)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full border border-emerald-400/70 inline-block"></span>
+                        <span>Kontur Efisiensi (%)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-0.5 bg-sky-400/60 border-dashed inline-block"></span>
+                        <span>Garis Konstan RPM</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_6px_#fff] inline-block"></span>
+                        <span class="text-slate-200 font-semibold">Titik Operasi Saat Ini</span>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // ==========================================
+        // 1. STATE & SIMULATION PARAMETERS
+        // ==========================================
+        const simState = {
+            mode: 'normal',        // 'normal' | 'stall' | 'surge'
+            throttle: 92,          // 15 - 115 (%)
+            isPaused: false,
+            showCasing: true,
+            showLabels: true,
+            audioEnabled: false,
+            time: 0,
+            stallAngle: 0,         // Rotating stall cell angle
+            surgePhase: 0,         // Surge oscillation phase
+            // Telemetry smoothed values
+            pr: 12.4,
+            flow: 68.5,
+            rpm: 14200,
+            eff: 88.2,
+            // Operating point normalized coordinates on map (0..1)
+            opX: 0.72,
+            opY: 0.68
+        };
+
+        // Educational Content Database
+        const educationalData = {
+            normal: {
+                badge: "Operasi Stabil (Design Point)",
+                badgeClass: "bg-sky-500/20 text-sky-300",
+                borderClass: "border-l-sky-500",
+                title: "1. Operasi Normal (Normal Operation)",
+                desc: "Udara masuk melalui Inlet Guide Vanes (IGV) dan dikompresi secara bertahap oleh baris sudu Rotor (berputar) dan Stator (diam). Sudut serang aliran udara sesuai dengan desain aerodinamika bilah.",
+                flow: "Aliran aksial lancar, kecepatan terakselerasi seragam, tekanan meningkat di tiap stage.",
+                impact: "Efisiensi isentropik optimal (86–89%), suhu gas buang terkendali, getaran mesin sangat rendah."
+            },
+            stall: {
+                badge: "Peringatan Aerodinamika",
+                badgeClass: "bg-amber-500/20 text-amber-300",
+                borderClass: "border-l-amber-500",
+                title: "2. Compressor Stall (Rotating Stall)",
+                desc: "Ketika laju aliran massa berkurang (atau RPM terlalu rendah), sudut serang udara menjadi terlalu besar sehingga aliran terlepas dari permukaan isap sudu (flow separation). Terbentuk kantong turbulensi yang berputar mengelilingi rotor.",
+                flow: "Muncul pusaran turbulensi lokal (kuning/oranye) yang merambat memutar di sebagian area sudu.",
+                impact: "Efisiensi turun drastis (~65–74%), rasio tekanan melemah, muncul getaran resonansi frekuensi tinggi pada bilah."
+            },
+            surge: {
+                badge: "BAHAYA KRITIS / INSTABILITAS",
+                badgeClass: "bg-rose-500/20 text-rose-300",
+                borderClass: "border-l-rose-500",
+                title: "3. Compressor Surge (Hembusan Balik)",
+                desc: "Kegagalan aerodinamika menyeluruh saat rasio tekanan melampaui batas Surge Line. Kompresor tidak lagi mampu menahan tekanan tinggi di ruang bakar, menyebabkan udara bertekanan tinggi menyembur balik keluar ke arah inlet!",
+                flow: "Pembalikan arah aliran periodik (partikel merah menyembur mundur) disertai dentuman tekanan.",
+                impact: "Efisiensi anjlok (<40%), lonjakan temperatur (EGT over-temp), beban aksial ekstrem yang dapat merusak turbin."
+            }
+        };
+
+        // ==========================================
+        // 2. WEB AUDIO API (SYNTHETIC ENGINE SOUND)
+        // ==========================================
+        let audioCtx = null;
+        let turbineOsc = null;
+        let surgeGain = null;
+        let noiseNode = null;
+
+        function initAudio() {
+            if (audioCtx) return;
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+
+            // Turbine whine oscillator
+            turbineOsc = audioCtx.createOscillator();
+            turbineOsc.type = 'sawtooth';
+            turbineOsc.frequency.value = 220;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 600;
+
+            surgeGain = audioCtx.createGain();
+            surgeGain.gain.value = 0.0;
+
+            turbineOsc.connect(filter);
+            filter.connect(surgeGain);
+            surgeGain.connect(audioCtx.destination);
+            turbineOsc.start();
+        }
+
+        document.getElementById('btn-audio-toggle').addEventListener('click', () => {
+            simState.audioEnabled = !simState.audioEnabled;
+            const icon = document.getElementById('icon-audio');
+            if (simState.audioEnabled) {
+                initAudio();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                surgeGain.gain.setTargetAtTime(0.05, audioCtx.currentTime, 0.1);
+                icon.setAttribute('data-lucide', 'volume-2');
+            } else {
+                if (surgeGain) surgeGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.1);
+                icon.setAttribute('data-lucide', 'volume-x');
+            }
+            lucide.createIcons();
+        });
+
+        // ==========================================
+        // 3. THREE.JS 3D AXIAL COMPRESSOR SCENE
+        // ==========================================
+        const container = document.getElementById('three-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x080d17, 0.032);
+
+        const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+        const defaultCamPos = new THREE.Vector3(6.5, 4.2, 8.8);
+        camera.position.copy(defaultCamPos);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.25;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 4.5;
+        controls.maxDistance = 18;
+        controls.target.set(0, 0, 0);
+
+        // Lighting Setup (Aerospace Studio Look)
+        const ambientLight = new THREE.AmbientLight(0x334155, 1.4);
+        scene.add(ambientLight);
+
+        const keyLight = new THREE.DirectionalLight(0xe0f2fe, 2.2);
+        keyLight.position.set(6, 10, 7);
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.5);
+        rimLight.position.set(-8, -4, -6);
+        scene.add(rimLight);
+
+        const internalGlowLight = new THREE.PointLight(0x0ea5e9, 2.0, 10);
+        internalGlowLight.position.set(0, 0, 0);
+        scene.add(internalGlowLight);
+
+        // Reference Grid Floor
+        const gridHelper = new THREE.GridHelper(22, 22, 0x1e293b, 0x0f172a);
+        gridHelper.position.y = -2.6;
+        scene.add(gridHelper);
+
+        // ==========================================
+        // 4. BUILD 3D AXIAL COMPRESSOR ASSEMBLY
+        // ==========================================
+        const compressorGroup = new THREE.Group();
+        scene.add(compressorGroup);
+
+        // Materials
+        const titaniumMat = new THREE.MeshStandardMaterial({
+            color: 0x94a3b8,
+            metalness: 0.85,
+            roughness: 0.25,
+        });
+
+        const rotorBladeMat = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            metalness: 0.9,
+            roughness: 0.18,
+            side: THREE.DoubleSide
+        });
+
+        const statorVaneMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            metalness: 0.65,
+            roughness: 0.3,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.2,
+            side: THREE.DoubleSide
+        });
+
+        const shaftMat = new THREE.MeshStandardMaterial({
+            color: 0x475569,
+            metalness: 0.88,
+            roughness: 0.22
+        });
+
+        const casingMat = new THREE.MeshPhysicalMaterial({
+            color: 0x64748b,
+            metalness: 0.7,
+            roughness: 0.25,
+            transparent: true,
+            opacity: 0.32,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+
+        const casingSolidRimMat = new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            metalness: 0.8,
+            roughness: 0.35
+        });
+
+        // Compressor Dimensions (Aligned along X-axis: -4.2 Inlet -> +4.2 Outlet)
+        const compLength = 8.0;
+        const startX = -compLength / 2;
+
+        // 1. Central Rotor Shaft & Nose Cone (Spinner)
+        const shaftGroup = new THREE.Group();
+        compressorGroup.add(shaftGroup);
+
+        // Nose Cone (Bullet Spinner at Inlet)
+        const noseGeo = new THREE.ConeGeometry(1.05, 1.6, 32);
+        noseGeo.rotateZ(Math.PI / 2);
+        const noseMesh = new THREE.Mesh(noseGeo, titaniumMat);
+        noseMesh.position.x = startX - 0.7;
+        shaftGroup.add(noseMesh);
+
+        // Tapered Inner Hub (increases in radius toward outlet to maintain axial velocity as air compresses)
+        const hubGeo = new THREE.CylinderGeometry(1.42, 1.05, compLength, 32);
+        hubGeo.rotateZ(-Math.PI / 2);
+        const hubMesh = new THREE.Mesh(hubGeo, shaftMat);
+        shaftGroup.add(hubMesh);
+
+        // Rear Exhaust/Diffuser Cone
+        const tailGeo = new THREE.CylinderGeometry(0.9, 1.42, 1.4, 32);
+        tailGeo.rotateZ(-Math.PI / 2);
+        const tailMesh = new THREE.Mesh(tailGeo, shaftMat);
+        tailMesh.position.x = -startX + 0.7;
+        shaftGroup.add(tailMesh);
+
+        // Helper to create Airfoil-like twisted blade geometry
+        function createBladeGeometry(height, chord, twistAngle) {
+            const geo = new THREE.BoxGeometry(chord, height, 0.05, 2, 6, 1);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const y = pos.getY(i);
+                const x = pos.getX(i);
+                const normY = (y + height / 2) / height; // 0 at root, 1 at tip
+                const angle = twistAngle * (0.5 + normY * 0.7);
+                const nx = x * Math.cos(angle) - pos.getZ(i) * Math.sin(angle);
+                const nz = x * Math.sin(angle) + pos.getZ(i) * Math.cos(angle);
+                // Slight camber curve
+                const camber = Math.sin(((x + chord/2)/chord) * Math.PI) * 0.06;
+                pos.setX(i, nx);
+                pos.setZ(i, nz + camber);
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        // 2. Build Multi-Stage Rotor Disks & Stator Vanes
+        const numStages = 5;
+        const outerRadius = 2.25;
+        const rotorDisks = [];
+        const statorRings = [];
+
+        // Inlet Guide Vanes (IGV) at front
+        const igvGroup = new THREE.Group();
+        igvGroup.position.x = startX + 0.35;
+        const igvCount = 18;
+        const igvBladeGeo = createBladeGeometry(1.08, 0.32, 0.35);
+        for (let b = 0; b < igvCount; b++) {
+            const angle = (b / igvCount) * Math.PI * 2;
+            const blade = new THREE.Mesh(igvBladeGeo, statorVaneMat);
+            const r = 1.08 + 0.54;
+            blade.position.set(0, Math.cos(angle) * r, Math.sin(angle) * r);
+            blade.rotation.x = -angle;
+            igvGroup.add(blade);
+        }
+        compressorGroup.add(igvGroup);
+
+        // 5 Stages of [Rotor + Stator]
+        for (let s = 0; s < numStages; s++) {
+            const progress = s / (numStages - 1);
+            const stageX = startX + 1.1 + s * 1.35;
+            const hubR = 1.08 + progress * 0.34;
+            const bladeLen = outerRadius - hubR - 0.06;
+
+            // --- ROTOR STAGE ---
+            const rotorGroup = new THREE.Group();
+            rotorGroup.position.x = stageX;
+
+            // Rotor Disk Ring
+            const diskGeo = new THREE.CylinderGeometry(hubR + 0.04, hubR + 0.04, 0.28, 32);
+            diskGeo.rotateZ(Math.PI / 2);
+            const diskMesh = new THREE.Mesh(diskGeo, titaniumMat);
+            rotorGroup.add(diskMesh);
+
+            const bladeCount = 22 + s * 2;
+            const rBladeGeo = createBladeGeometry(bladeLen, 0.34 - s * 0.02, 0.55);
+            for (let b = 0; b < bladeCount; b++) {
+                const angle = (b / bladeCount) * Math.PI * 2;
+                const blade = new THREE.Mesh(rBladeGeo, rotorBladeMat);
+                const r = hubR + bladeLen / 2;
+                blade.position.set(0, Math.cos(angle) * r, Math.sin(angle) * r);
+                blade.rotation.x = -angle;
+                rotorGroup.add(blade);
+            }
+            compressorGroup.add(rotorGroup);
+            rotorDisks.push(rotorGroup);
+
+            // --- STATOR STAGE ---
+            const statorGroup = new THREE.Group();
+            statorGroup.position.x = stageX + 0.65;
+
+            const vaneCount = 24 + s * 2;
+            const sVaneGeo = createBladeGeometry(bladeLen * 0.96, 0.30 - s * 0.015, -0.48);
+            for (let v = 0; v < vaneCount; v++) {
+                const angle = (v / vaneCount) * Math.PI * 2;
+                // Cutaway window on front-top quadrant so user sees inside clearly
+                if (angle > 0.25 && angle < 1.85) continue;
+
+                const vane = new THREE.Mesh(sVaneGeo, statorVaneMat);
+                const r = hubR + bladeLen / 2 + 0.02;
+                vane.position.set(0, Math.cos(angle) * r, Math.sin(angle) * r);
+                vane.rotation.x = -angle;
+                statorGroup.add(vane);
+            }
+            compressorGroup.add(statorGroup);
+            statorRings.push(statorGroup);
+        }
+
+        // 3. Outer Cutaway Casing
+        const casingGroup = new THREE.Group();
+        compressorGroup.add(casingGroup);
+
+        // Cutaway cylinder (270 degrees arc, leaving 90 deg front-top open)
+        const casingGeo = new THREE.CylinderGeometry(
+            outerRadius + 0.08,
+            outerRadius + 0.08,
+            compLength + 0.6,
+            48,
+            1,
+            true,
+            Math.PI * 0.6,
+            Math.PI * 1.48
+        );
+        casingGeo.rotateZ(-Math.PI / 2);
+        const casingMesh = new THREE.Mesh(casingGeo, casingMat);
+        casingGroup.add(casingMesh);
+
+        // Inlet & Outlet Flange Rings
+        const inletFlangeGeo = new THREE.TorusGeometry(outerRadius + 0.1, 0.09, 16, 48);
+        inletFlangeGeo.rotateY(Math.PI / 2);
+        const inletFlange = new THREE.Mesh(inletFlangeGeo, casingSolidRimMat);
+        inletFlange.position.x = startX - 0.3;
+        casingGroup.add(inletFlange);
+
+        const outletFlange = new THREE.Mesh(inletFlangeGeo, casingSolidRimMat);
+        outletFlange.position.x = -startX + 0.3;
+        casingGroup.add(outletFlange);
+
+        // ==========================================
+        // 5. AIRFLOW PARTICLE & STREAMLINE SYSTEM
+        // ==========================================
+        const particleCount = 650;
+        const particleGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+        const particleData = [];
+
+        const colorNormal = new THREE.Color(0x38bdf8);   // Bright Cyan-Blue
+        const colorCompressed = new THREE.Color(0x818cf8); // Indigo-Blue (Higher Pressure)
+        const colorStall = new THREE.Color(0xfbbf24);    // Amber/Yellow
+        const colorSurge = new THREE.Color(0xf43f5e);    // Crimson Red
+
+        for (let i = 0; i < particleCount; i++) {
+            const x = (Math.random() - 0.5) * (compLength + 3.2);
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 1.25 + Math.random() * 0.88;
+
+            positions[i * 3] = x;
+            positions[i * 3 + 1] = Math.cos(angle) * radius;
+            positions[i * 3 + 2] = Math.sin(angle) * radius;
+
+            colors[i * 3] = colorNormal.r;
+            colors[i * 3 + 1] = colorNormal.g;
+            colors[i * 3 + 2] = colorNormal.b;
+
+            particleData.push({
+                x: x,
+                angle: angle,
+                radius: radius,
+                baseRadius: radius,
+                speedOffset: 0.8 + Math.random() * 0.45,
+                phase: Math.random() * Math.PI * 2,
+                stageAssigned: Math.floor(Math.random() * numStages)
+            });
+        }
+
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        particleGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        // Create soft glowing sprite texture for particles
+        function createParticleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            grad.addColorStop(0, 'rgba(255,255,255,1)');
+            grad.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 32, 32);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const particleMat = new THREE.PointsMaterial({
+            size: 0.16,
+            map: createParticleTexture(),
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.9,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        const airParticles = new THREE.Points(particleGeo, particleMat);
+        compressorGroup.add(airParticles);
+
+        // ==========================================
+        // 6. 3D COMPONENT LABELS (PROJECTED TO 2D)
+        // ==========================================
+        const labelsConfig = [
+            { id: 'lbl-inlet', text: 'Inlet Udara', pos: new THREE.Vector3(-4.6, 1.5, 0) },
+            { id: 'lbl-igv', text: 'Inlet Guide Vanes (IGV)', pos: new THREE.Vector3(-3.65, 2.35, 0.3) },
+            { id: 'lbl-rotor', text: 'Rotor Disk (Berputar)', pos: new THREE.Vector3(-1.55, 2.45, 0.5) },
+            { id: 'lbl-stator', text: 'Stator Vanes (Diam)', pos: new THREE.Vector3(0.45, -2.35, 0.6) },
+            { id: 'lbl-casing', text: 'Outer Casing', pos: new THREE.Vector3(1.8, 2.4, -0.8) },
+            { id: 'lbl-outlet', text: 'Outlet / Diffuser', pos: new THREE.Vector3(4.6, 1.5, 0) }
+        ];
+
+        const labelsContainer = document.getElementById('labels-container');
+        labelsConfig.forEach(item => {
+            const el = document.createElement('div');
+            el.id = item.id;
+            el.className = 'label-3d';
+            el.innerHTML = `<div class="label-tag"><span class="label-dot"></span>${item.text}</div>`;
+            labelsContainer.appendChild(el);
+            item.element = el;
+        });
+
+        function update3DLabels() {
+            if (!simState.showLabels) {
+                labelsContainer.style.opacity = '0';
+                return;
+            }
+            labelsContainer.style.opacity = '1';
+
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            labelsConfig.forEach(item => {
+                const vector = item.pos.clone();
+                vector.applyMatrix4(compressorGroup.matrixWorld);
+                vector.project(camera);
+
+                // Hide if behind camera
+                if (vector.z > 1) {
+                    item.element.style.display = 'none';
+                } else {
+                    item.element.style.display = 'block';
+                    const x = (vector.x * 0.5 + 0.5) * width;
+                    const y = (-(vector.y * 0.5) + 0.5) * height;
+                    item.element.style.left = `${x}px`;
+                    item.element.style.top = `${y}px`;
+                }
+            });
+        }
+
+        // ==========================================
+        // 7. COMPRESSOR PERFORMANCE MAP (2D CANVAS)
+        // ==========================================
+        const mapCanvas = document.getElementById('compressor-map-canvas');
+        const mapCtx = mapCanvas.getContext('2d');
+
+        function drawCompressorMap() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = mapCanvas.parentElement.getBoundingClientRect();
+            if (mapCanvas.width !== rect.width * dpr || mapCanvas.height !== rect.height * dpr) {
+                mapCanvas.width = rect.width * dpr;
+                mapCanvas.height = rect.height * dpr;
+            }
+
+            const w = mapCanvas.width;
+            const h = mapCanvas.height;
+            mapCtx.save();
+            mapCtx.scale(dpr, dpr);
+
+            const cw = rect.width;
+            const ch = rect.height;
+
+            // Padding for axes
+            const padL = 38;
+            const padR = 16;
+            const padT = 18;
+            const padB = 30;
+            const plotW = cw - padL - padR;
+            const plotH = ch - padT - padB;
+
+            // Clear background
+            mapCtx.fillStyle = '#070c16';
+            mapCtx.fillRect(0, 0, cw, ch);
+
+            // Helper: map normalized (0..1) to pixel coordinates
+            const toX = (nx) => padL + nx * plotW;
+            const toY = (ny) => padT + plotH - ny * plotH;
+
+            // 1. Draw Grid Lines
+            mapCtx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+            mapCtx.lineWidth = 1;
+            for (let i = 1; i <= 4; i++) {
+                const gx = toX(i / 5);
+                const gy = toY(i / 5);
+                mapCtx.beginPath(); mapCtx.moveTo(gx, padT); mapCtx.lineTo(gx, padT + plotH); mapCtx.stroke();
+                mapCtx.beginPath(); mapCtx.moveTo(padL, gy); mapCtx.lineTo(padL + plotW, gy); mapCtx.stroke();
+            }
+
+            // 2. Draw Surge Region (Unstable Red Zone on Left of Surge Line)
+            mapCtx.beginPath();
+            mapCtx.moveTo(toX(0), toY(0));
+            mapCtx.lineTo(toX(0), toY(1));
+            mapCtx.lineTo(toX(0.62), toY(1));
+            mapCtx.bezierCurveTo(toX(0.48), toY(0.65), toX(0.28), toY(0.32), toX(0.08), toY(0.05));
+            mapCtx.lineTo(toX(0), toY(0));
+            mapCtx.closePath();
+
+            const surgeGrad = mapCtx.createLinearGradient(padL, padT, padL + plotW * 0.5, padT + plotH);
+            surgeGrad.addColorStop(0, 'rgba(244, 63, 94, 0.28)');
+            surgeGrad.addColorStop(1, 'rgba(244, 63, 94, 0.05)');
+            mapCtx.fillStyle = surgeGrad;
+            mapCtx.fill();
+
+            // Label "SURGE REGION"
+            mapCtx.fillStyle = 'rgba(251, 113, 133, 0.75)';
+            mapCtx.font = 'bold 10px Inter, sans-serif';
+            mapCtx.fillText('SURGE REGION', toX(0.06), toY(0.78));
+            mapCtx.font = '9px Inter, sans-serif';
+            mapCtx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+            mapCtx.fillText('(Zona Tidak Stabil)', toX(0.06), toY(0.71));
+
+            // 3. Draw Surge Line (Critical Boundary)
+            mapCtx.beginPath();
+            mapCtx.moveTo(toX(0.08), toY(0.05));
+            mapCtx.bezierCurveTo(toX(0.28), toY(0.32), toX(0.48), toY(0.65), toX(0.62), toY(1.0));
+            mapCtx.strokeStyle = '#f43f5e';
+            mapCtx.lineWidth = 2.5;
+            mapCtx.stroke();
+
+            // Surge Line Text
+            mapCtx.save();
+            mapCtx.translate(toX(0.31), toY(0.50));
+            mapCtx.rotate(-0.82);
+            mapCtx.fillStyle = '#fb7185';
+            mapCtx.font = 'bold 9px JetBrains Mono, monospace';
+            mapCtx.fillText('SURGE LINE', 0, 0);
+            mapCtx.restore();
+
+            // 4. Draw Constant RPM Speed Lines
+            const rpmCurves = [
+                { label: '70%', p0: [0.22, 0.22], p1: [0.34, 0.20], p2: [0.40, 0.08] },
+                { label: '85%', p0: [0.36, 0.44], p1: [0.54, 0.42], p2: [0.62, 0.18] },
+                { label: '100%', p0: [0.50, 0.70], p1: [0.74, 0.66], p2: [0.83, 0.35] },
+                { label: '110%', p0: [0.60, 0.92], p1: [0.88, 0.86], p2: [0.96, 0.55] }
+            ];
+
+            rpmCurves.forEach(c => {
+                mapCtx.beginPath();
+                mapCtx.moveTo(toX(c.p0[0]), toY(c.p0[1]));
+                mapCtx.quadraticCurveTo(toX(c.p1[0]), toY(c.p1[1]), toX(c.p2[0]), toY(c.p2[1]));
+                mapCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+                mapCtx.lineWidth = 1.3;
+                mapCtx.stroke();
+
+                mapCtx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+                mapCtx.font = '8px JetBrains Mono, monospace';
+                mapCtx.fillText(c.label, toX(c.p2[0]) + 3, toY(c.p2[1]) + 3);
+            });
+
+            // 5. Draw Efficiency Island Contours (Ellipses)
+            const islands = [
+                { rx: 0.24, ry: 0.14, rot: -0.62, eff: '75%', alpha: 0.25 },
+                { rx: 0.16, ry: 0.09, rot: -0.62, eff: '82%', alpha: 0.40 },
+                { rx: 0.09, ry: 0.05, rot: -0.62, eff: '88%', alpha: 0.65 }
+            ];
+
+            const centerIslandX = toX(0.68);
+            const centerIslandY = toY(0.62);
+
+            islands.forEach((isl, idx) => {
+                mapCtx.save();
+                mapCtx.translate(centerIslandX, centerIslandY);
+                mapCtx.rotate(isl.rot);
+                mapCtx.beginPath();
+                mapCtx.ellipse(0, 0, isl.rx * plotW, isl.ry * plotH, 0, 0, Math.PI * 2);
+                mapCtx.strokeStyle = `rgba(52, 211, 153, ${isl.alpha})`;
+                mapCtx.lineWidth = idx === 2 ? 1.6 : 1.1;
+                mapCtx.stroke();
+                if (idx === 2) {
+                    mapCtx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+                    mapCtx.fill();
+                }
+                mapCtx.restore();
+            });
+
+            mapCtx.fillStyle = '#34d399';
+            mapCtx.font = 'bold 9px JetBrains Mono, monospace';
+            mapCtx.fillText('η 88%', centerIslandX - 12, centerIslandY + 3);
+
+            // 6. Draw Axes
+            mapCtx.strokeStyle = '#64748b';
+            mapCtx.lineWidth = 1.5;
+            mapCtx.beginPath();
+            mapCtx.moveTo(padL, padT);
+            mapCtx.lineTo(padL, padT + plotH);
+            mapCtx.lineTo(padL + plotW, padT + plotH);
+            mapCtx.stroke();
+
+            // Axis Labels
+            mapCtx.fillStyle = '#94a3b8';
+            mapCtx.font = '600 10px Inter, sans-serif';
+            mapCtx.textAlign = 'center';
+            mapCtx.fillText('Laju Aliran Massa / Mass Flow (kg/s)', padL + plotW / 2, ch - 8);
+
+            mapCtx.save();
+            mapCtx.translate(12, padT + plotH / 2);
+            mapCtx.rotate(-Math.PI / 2);
+            mapCtx.fillText('Rasio Tekanan (PR)', 0, 0);
+            mapCtx.restore();
+
+            // Tick numbers
+            mapCtx.font = '9px JetBrains Mono, monospace';
+            mapCtx.fillStyle = '#64748b';
+            mapCtx.textAlign = 'right';
+            mapCtx.fillText('18', padL - 5, toY(1.0) + 3);
+            mapCtx.fillText('10', padL - 5, toY(0.5) + 3);
+            mapCtx.fillText('2', padL - 5, toY(0.0) + 3);
+
+            mapCtx.textAlign = 'center';
+            mapCtx.fillText('20', toX(0.1), padT + plotH + 12);
+            mapCtx.fillText('50', toX(0.5), padT + plotH + 12);
+            mapCtx.fillText('85', toX(0.9), padT + plotH + 12);
+
+            // 7. Draw Real-time Operating Point Marker
+            const dotX = toX(simState.opX);
+            const dotY = toY(simState.opY);
+
+            let pointColor = '#38bdf8';
+            if (simState.mode === 'stall') pointColor = '#fbbf24';
+            if (simState.mode === 'surge') pointColor = '#f43f5e';
+
+            // Outer glow ring
+            mapCtx.beginPath();
+            mapCtx.arc(dotX, dotY, 10 + Math.sin(simState.time * 8) * 2.5, 0, Math.PI * 2);
+            mapCtx.fillStyle = simState.mode === 'surge' ? 'rgba(244, 63, 94, 0.35)' :
+                               simState.mode === 'stall' ? 'rgba(251, 191, 36, 0.3)' :
+                               'rgba(56, 189, 248, 0.28)';
+            mapCtx.fill();
+
+            // Inner solid dot
+            mapCtx.beginPath();
+            mapCtx.arc(dotX, dotY, 5, 0, Math.PI * 2);
+            mapCtx.fillStyle = pointColor;
+            mapCtx.fill();
+            mapCtx.lineWidth = 2;
+            mapCtx.strokeStyle = '#ffffff';
+            mapCtx.stroke();
+
+            mapCtx.restore();
+        }
+
+        // ==========================================
+        // 8. UI CONTROL HANDLERS & MODE LOGIC
+        // ==========================================
+        function setMode(mode, fromSlider = false) {
+            simState.mode = mode;
+
+            // Update slider position if clicked via preset buttons
+            const slider = document.getElementById('throttle-slider');
+            if (!fromSlider) {
+                if (mode === 'normal') slider.value = 92;
+                if (mode === 'stall') slider.value = 58;
+                if (mode === 'surge') slider.value = 28;
+                simState.throttle = parseInt(slider.value);
+            }
+            updateSliderLabel();
+
+            // Update Button Active Styles
+            const btnNormal = document.getElementById('btn-mode-normal');
+            const btnStall = document.getElementById('btn-mode-stall');
+            const btnSurge = document.getElementById('btn-mode-surge');
+
+            const inactiveClass = "mode-btn group relative flex items-center justify-between p-3 rounded-xl border border-slate-700/80 bg-slate-800/40 hover:bg-slate-800/80 text-left transition-all duration-200";
+            btnNormal.className = inactiveClass;
+            btnStall.className = inactiveClass;
+            btnSurge.className = inactiveClass;
+
+            if (mode === 'normal') {
+                btnNormal.className = "mode-btn group relative flex items-center justify-between p-3 rounded-xl border-2 border-sky-500 bg-sky-500/15 text-left transition-all duration-200 shadow-lg shadow-sky-500/10";
+            } else if (mode === 'stall') {
+                btnStall.className = "mode-btn group relative flex items-center justify-between p-3 rounded-xl border-2 border-amber-500 bg-amber-500/15 text-left transition-all duration-200 shadow-lg shadow-amber-500/10";
+            } else if (mode === 'surge') {
+                btnSurge.className = "mode-btn group relative flex items-center justify-between p-3 rounded-xl border-2 border-rose-500 bg-rose-500/15 text-left transition-all duration-200 shadow-lg shadow-rose-500/15";
+            }
+
+            // Update Top Header Status Badge & Screen Alert
+            const statusBadge = document.getElementById('global-status-badge');
+            const statusDot = document.getElementById('global-status-dot');
+            const statusText = document.getElementById('global-status-text');
+            const surgeBanner = document.getElementById('surge-warning-banner');
+            const canvasWrap = document.getElementById('canvas-wrapper');
+
+            if (mode === 'normal') {
+                statusBadge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold transition-all";
+                statusDot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
+                statusText.textContent = "KONDISI STABIL (NORMAL)";
+                surgeBanner.classList.add('hidden');
+                canvasWrap.classList.remove('surge-alert-bg');
+                internalGlowLight.color.setHex(0x0ea5e9);
+            } else if (mode === 'stall') {
+                statusBadge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 text-xs font-semibold transition-all";
+                statusDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-ping";
+                statusText.textContent = "PERINGATAN: ROTATING STALL";
+                surgeBanner.classList.add('hidden');
+                canvasWrap.classList.remove('surge-alert-bg');
+                internalGlowLight.color.setHex(0xf59e0b);
+            } else if (mode === 'surge') {
+                statusBadge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/50 text-rose-400 text-xs font-semibold transition-all";
+                statusDot.className = "w-2 h-2 rounded-full bg-rose-500 animate-ping";
+                statusText.textContent = "BAHAYA: COMPRESSOR SURGE";
+                surgeBanner.classList.remove('hidden');
+                canvasWrap.classList.add('surge-alert-bg');
+                internalGlowLight.color.setHex(0xf43f5e);
+            }
+
+            // Update Educational Panel
+            const info = educationalData[mode];
+            const eduCard = document.getElementById('edu-card');
+            eduCard.className = `glass-panel rounded-xl p-4 flex-1 flex flex-col justify-between border-l-4 ${info.borderClass} transition-colors duration-300`;
+            
+            const eduBadge = document.getElementById('edu-badge');
+            eduBadge.className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${info.badgeClass}`;
+            eduBadge.textContent = info.badge;
+
+            document.getElementById('edu-title').textContent = info.title;
+            document.getElementById('edu-desc').textContent = info.desc;
+            document.getElementById('edu-flow').textContent = info.flow;
+            document.getElementById('edu-impact').textContent = info.impact;
+        }
+
+        function updateSliderLabel() {
+            const val = simState.throttle;
+            const lbl = document.getElementById('slider-val-label');
+            if (val >= 70) {
+                lbl.textContent = `${val}% (Normal)`;
+                lbl.className = 'text-xs font-mono font-bold text-emerald-400';
+            } else if (val >= 45) {
+                lbl.textContent = `${val}% (Stall Zone)`;
+                lbl.className = 'text-xs font-mono font-bold text-amber-400';
+            } else {
+                lbl.textContent = `${val}% (Surge Zone!)`;
+                lbl.className = 'text-xs font-mono font-bold text-rose-400';
+            }
+        }
+
+        // Throttle slider listener
+        document.getElementById('throttle-slider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            simState.throttle = val;
+            updateSliderLabel();
+
+            if (val >= 70 && simState.mode !== 'normal') {
+                setMode('normal', true);
+            } else if (val >= 45 && val < 70 && simState.mode !== 'stall') {
+                setMode('stall', true);
+            } else if (val < 45 && simState.mode !== 'surge') {
+                setMode('surge', true);
+            }
+        });
+
+        // Toolbar Toggles
+        function toggleCasing() {
+            simState.showCasing = !simState.showCasing;
+            casingGroup.visible = simState.showCasing;
+            const btn = document.getElementById('toggle-casing');
+            btn.className = simState.showCasing
+                ? "flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-medium hover:bg-sky-500/30 transition"
+                : "flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 text-xs font-medium hover:bg-slate-700 transition";
+        }
+
+        function toggleLabels() {
+            simState.showLabels = !simState.showLabels;
+            const btn = document.getElementById('toggle-labels');
+            btn.className = simState.showLabels
+                ? "flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-medium hover:bg-sky-500/30 transition"
+                : "flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 text-xs font-medium hover:bg-slate-700 transition";
+        }
+
+        function togglePause() {
+            simState.isPaused = !simState.isPaused;
+            const icon = document.getElementById('icon-pause');
+            const text = document.getElementById('text-pause');
+            if (simState.isPaused) {
+                icon.setAttribute('data-lucide', 'play');
+                text.textContent = 'Lanjut';
+            } else {
+                icon.setAttribute('data-lucide', 'pause');
+                text.textContent = 'Jeda';
+            }
+            lucide.createIcons();
+        }
+
+        function resetCamera() {
+            camera.position.copy(defaultCamPos);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        // ==========================================
+        // 9. MAIN ANIMATION & PHYSICS SIMULATION LOOP
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            controls.update();
+
+            if (!simState.isPaused) {
+                simState.time += dt;
+                const t = simState.time;
+
+                // --- A. ROTOR ROTATION & MECHANICAL VIBRATION ---
+                let rotorSpeed = 8.5 * (simState.throttle / 100 + 0.3);
+                let vibX = 0, vibY = 0, vibZ = 0;
+
+                if (simState.mode === 'normal') {
+                    vibY = Math.sin(t * 45) * 0.004;
+                } else if (simState.mode === 'stall') {
+                    rotorSpeed *= 0.82;
+                    simState.stallAngle += dt * 3.8; // Rotating stall cell speed
+                    vibY = Math.sin(t * 65) * 0.025;
+                    vibZ = Math.cos(t * 58) * 0.025;
+                } else if (simState.mode === 'surge') {
+                    simState.surgePhase += dt * 7.5; // Rapid surge cycles (~1.2 Hz violent pulsation)
+                    const surgePulse = Math.sin(simState.surgePhase);
+                    rotorSpeed = 5.0 + surgePulse * 2.5;
+                    vibX = Math.sin(t * 80) * 0.07;
+                    vibY = Math.cos(t * 95) * 0.06;
+                    vibZ = Math.sin(t * 72) * 0.06;
+                }
+
+                // Apply rotation to shaft and all rotor disks
+                shaftGroup.rotation.x += rotorSpeed * dt;
+                rotorDisks.forEach((disk, idx) => {
+                    disk.rotation.x += rotorSpeed * dt;
+                });
+
+                // Apply mechanical vibration to entire assembly
+                compressorGroup.position.set(vibX, vibY, vibZ);
+
+                // --- B. UPDATE AIRFLOW PARTICLES ---
+                const posAttr = particleGeo.attributes.position;
+                const colAttr = particleGeo.attributes.color;
+                const halfLen = compLength / 2 + 1.5;
+
+                // Surge global flow direction factor: oscillates between forward (+1) and violent backward (-1.8)
+                const surgeFlowFactor = simState.mode === 'surge'
+                    ? Math.sin(simState.surgePhase) * 1.4 - 0.35
+                    : 1.0;
+
+                for (let i = 0; i < particleCount; i++) {
+                    const p = particleData[i];
+                    const normX = (p.x + halfLen) / (halfLen * 2); // 0 at inlet, 1 at outlet
+
+                    if (simState.mode === 'normal') {
+                        // Smooth axial acceleration + gentle helical swirl through stages
+                        const axialVel = (4.8 + normX * 2.2) * p.speedOffset * (simState.throttle / 95);
+                        p.x += axialVel * dt;
+                        p.angle += (1.2 + normX * 1.8) * dt;
+
+                        // Keep particle inside annular channel (between tapered hub and outer casing)
+                        const minR = 1.12 + Math.max(0, Math.min(1, normX)) * 0.34;
+                        const maxR = outerRadius - 0.08;
+                        p.radius = minR + (p.baseRadius - 1.1) * ((maxR - minR) / 1.1);
+
+                        if (p.x > halfLen) {
+                            p.x = -halfLen;
+                        }
+
+                        // Color transitions from cyan (inlet) to deeper indigo-blue (compressed outlet)
+                        const c = colorNormal.clone().lerp(colorCompressed, Math.max(0, Math.min(1, normX)));
+                        colAttr.setXYZ(i, c.r, c.g, c.b);
+
+                    } else if (simState.mode === 'stall') {
+                        // Check if particle is inside the Rotating Stall Cell angular sector
+                        let angleDiff = Math.atan2(Math.sin(p.angle - simState.stallAngle), Math.cos(p.angle - simState.stallAngle));
+                        const inStallCell = Math.abs(angleDiff) < 1.05 && normX > 0.22 && normX < 0.85;
+
+                        if (inStallCell) {
+                            // Flow separation: particle stalls, swirls chaotically, and turns Amber/Yellow
+                            p.x += Math.sin(t * 14 + p.phase) * 1.6 * dt;
+                            p.angle += (4.5 + Math.cos(t * 12 + i) * 3.0) * dt;
+                            p.radius += Math.sin(t * 18 + p.phase) * 0.4 * dt;
+                            p.radius = Math.max(1.25, Math.min(outerRadius - 0.1, p.radius));
+
+                            colAttr.setXYZ(i, colorStall.r, colorStall.g, colorStall.b);
+                        } else {
+                            // Unstalled sector flows forward but slower
+                            p.x += 3.2 * p.speedOffset * dt;
+                            p.angle += 2.2 * dt;
+                            const minR = 1.15 + Math.max(0, Math.min(1, normX)) * 0.32;
+                            p.radius += (minR + 0.45 - p.radius) * 2 * dt;
+
+                            colAttr.setXYZ(i, colorNormal.r, colorNormal.g, colorNormal.b);
+                        }
+
+                        if (p.x > halfLen) p.x = -halfLen;
+                        if (p.x < -halfLen) p.x = halfLen;
+
+                    } else if (simState.mode === 'surge') {
+                        // Violent pulsating flow reversal!
+                        const vel = surgeFlowFactor * 6.5 * p.speedOffset;
+                        p.x += vel * dt;
+                        p.angle += (surgeFlowFactor < 0 ? -5.5 : 3.5) * dt;
+
+                        // When blowing backward out of the inlet, particles flare outward dramatically
+                        if (p.x < -compLength / 2 && surgeFlowFactor < 0) {
+                            p.radius += 2.2 * dt;
+                        } else {
+                            const targetR = 1.35 + Math.sin(t * 15 + p.phase) * 0.35;
+                            p.radius += (targetR - p.radius) * 4 * dt;
+                        }
+
+                        // Wrap boundaries
+                        if (p.x > halfLen) {
+                            p.x = -halfLen + Math.random() * 1.5;
+                            p.radius = 1.3 + Math.random() * 0.7;
+                        } else if (p.x < -halfLen - 1.2) {
+                            p.x = halfLen - Math.random() * 1.5;
+                            p.radius = 1.45 + Math.random() * 0.5;
+                        }
+
+                        // Color turns bright Crimson Red during flow reversal
+                        if (surgeFlowFactor < 0.1) {
+                            colAttr.setXYZ(i, colorSurge.r, colorSurge.g, colorSurge.b);
+                        } else {
+                            colAttr.setXYZ(i, colorStall.r, colorStall.g, colorStall.b);
+                        }
+                    }
+
+                    posAttr.setXYZ(
+                        i,
+                        p.x,
+                        Math.cos(p.angle) * p.radius,
+                        Math.sin(p.angle) * p.radius
+                    );
+                }
+
+                posAttr.needsUpdate = true;
+                colAttr.needsUpdate = true;
+
+                // --- C. UPDATE TELEMETRY & OPERATING POINT ---
+                let targetPR, targetFlow, targetRPM, targetEff, targetOpX, targetOpY;
+
+                if (simState.mode === 'normal') {
+                    const factor = simState.throttle / 100;
+                    targetPR = 8.5 + factor * 4.5 + Math.sin(t * 3) * 0.08;
+                    targetFlow = 48 + factor * 24 + Math.cos(t * 2.5) * 0.2;
+                    targetRPM = 11500 + factor * 3100;
+                    targetEff = 86.5 + Math.sin(factor * Math.PI * 0.5) * 2.2;
+                    targetOpX = 0.55 + factor * 0.24;
+                    targetOpY = 0.45 + factor * 0.28;
+                } else if (simState.mode === 'stall') {
+                    targetPR = 8.8 + Math.sin(t * 11) * 0.45;
+                    targetFlow = 41.5 + Math.cos(t * 9) * 1.8;
+                    targetRPM = 11800 + Math.sin(t * 7) * 120;
+                    targetEff = 68.4 + Math.sin(t * 10) * 1.5;
+                    targetOpX = 0.36 + Math.sin(t * 9) * 0.03;
+                    targetOpY = 0.46 + Math.cos(t * 11) * 0.03;
+                } else {
+                    // Surge violent oscillation across the Surge Line!
+                    const osc = Math.sin(simState.surgePhase);
+                    targetPR = 5.4 + osc * 3.6;
+                    targetFlow = 18.0 + osc * 22.0; // Drops negative/near-zero during blowback
+                    targetRPM = 10400 + osc * 850;
+                    targetEff = 36.0 + osc * 11.0;
+                    targetOpX = 0.16 + osc * 0.14;
+                    targetOpY = 0.28 + osc * 0.20;
+                }
+
+                // Smooth telemetry interpolation
+                simState.pr += (targetPR - simState.pr) * 0.15;
+                simState.flow += (targetFlow - simState.flow) * 0.15;
+                simState.rpm += (targetRPM - simState.rpm) * 0.15;
+                simState.eff += (targetEff - simState.eff) * 0.15;
+                simState.opX += (targetOpX - simState.opX) * 0.18;
+                simState.opY += (targetOpY - simState.opY) * 0.18;
+
+                // Update DOM Telemetry Text
+                const prEl = document.getElementById('val-pr');
+                const flowEl = document.getElementById('val-flow');
+                const rpmEl = document.getElementById('val-rpm');
+                const effEl = document.getElementById('val-eff');
+
+                prEl.textContent = simState.pr.toFixed(1);
+                flowEl.textContent = simState.flow.toFixed(1);
+                rpmEl.textContent = Math.round(simState.rpm).toLocaleString('id-ID');
+                effEl.textContent = `${simState.eff.toFixed(1)}%`;
+
+                // Color coding telemetry values
+                effEl.className = simState.mode === 'normal' ? 'text-xl font-mono font-bold text-emerald-400' :
+                                   simState.mode === 'stall' ? 'text-xl font-mono font-bold text-amber-400' :
+                                   'text-xl font-mono font-bold text-rose-500';
+
+                // Update Audio Pitch if enabled
+                if (simState.audioEnabled && turbineOsc && audioCtx) {
+                    const freq = (simState.rpm / 14500) * 260 + (simState.mode === 'surge' ? Math.sin(simState.surgePhase) * 70 : 0);
+                    turbineOsc.frequency.setTargetAtTime(Math.max(80, freq), audioCtx.currentTime, 0.05);
+                }
+            }
+
+            // Render 3D Scene, 3D Labels, and 2D Performance Map
+            renderer.render(scene, camera);
+            update3DLabels();
+            drawCompressorMap();
+        }
+
+        // Handle Responsive Window Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            drawCompressorMap();
+        });
+
+        // Start simulation on window load
+        window.onload = function () {
+            setMode('normal');
+            animate();
+        };
+    </script>
+</body>
+</html>
