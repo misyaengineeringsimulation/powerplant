@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Belajar Dulu — 3 Modul Simulasi 3D Interaktif</title>
+  <title>Belajar Dulu — 5 Modul Simulasi 3D Interaktif</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -262,12 +262,12 @@
       <span class="badge">Simulasi Pembelajaran 3D</span>
       <h1>Pilih Modul Simulasi 3D Interaktif</h1>
       <p class="subtitle">
-        Akses langsung tiga simulasi 3D berbasis browser untuk mempelajari struktur peralatan,
-        tahapan proses, dan alur sistem secara visual.
+        Akses langsung lima simulasi 3D berbasis browser untuk mempelajari struktur peralatan pembangkit,
+        tahapan proses, fenomena dinamika, dan parameter operasi secara visual.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#daftar-modul">
-          Lihat 3 Simulasi
+          Lihat 5 Simulasi
         </a>
         <a class="btn btn-secondary" href="./CFB%20Boiler%203D.html">
           Mulai dari CFB Boiler 3D
@@ -277,11 +277,12 @@
 
     <main id="daftar-modul">
       <div class="toolbar">
-        <h2 class="section-title">3 Modul Simulasi Tersedia</h2>
+        <h2 class="section-title">5 Modul Simulasi Tersedia</h2>
         <div class="filters" role="group" aria-label="Filter kategori modul">
-          <button class="filter-btn active" type="button" data-filter="all">Semua (3)</button>
+          <button class="filter-btn active" type="button" data-filter="all">Semua (5)</button>
           <button class="filter-btn" type="button" data-filter="boiler">Boiler</button>
           <button class="filter-btn" type="button" data-filter="turbin-gas">Turbin Gas</button>
+          <button class="filter-btn" type="button" data-filter="turbin-uap">Turbin Uap</button>
         </div>
       </div>
 
@@ -305,14 +306,14 @@
           <div>
             <div class="module-num">Simulasi 02</div>
             <span class="tag">Turbin Gas</span>
-            <h2>Simulasi 3D Turbin Gas Interaktif</h2>
+            <h2>Kompressor TG 3D</h2>
             <p>
-              Eksplorasi 3D sistem turbin gas secara menyeluruh untuk memahami susunan bagian utama
-              dan alur kerja siklus turbin gas.
+              Visualisasi 3D bagian kompresor pada turbin gas untuk mempelajari tahapan kompresi udara
+              dan susunan sudu serta komponen di dalamnya.
             </p>
           </div>
-          <a class="card-link" href="./simulasi_3d_turbin_gas_interaktif.html">
-            Buka Simulasi Turbin Gas &rarr;
+          <a class="card-link" href="./Kompressor%20TG%203D.html">
+            Buka Simulasi Kompressor TG 3D &rarr;
           </a>
         </article>
 
@@ -320,49 +321,19 @@
           <div>
             <div class="module-num">Simulasi 03</div>
             <span class="tag">Turbin Gas</span>
-            <h2>Kompressor TG 3D</h2>
+            <h2>Sistem Pembakaran Turbin Gas (Combustion)</h2>
             <p>
-              Visualisasi 3D bagian kompresor pada turbin gas untuk mempelajari tahapan kompresi udara
-              dan susunan komponen di dalamnya.
+              Eksplorasi 3D ruang bakar (combustor) turbin gas untuk memahami proses pencampuran udara-bahan bakar,
+              pembakaran, dan aliran gas panas menuju turbin.
             </p>
           </div>
-          <a class="card-link" href="./Kompressor%20TG%203D.html">
-            Buka Simulasi Kompressor TG 3D &rarr;
+          <a class="card-link" href="./TG_Combustion.html">
+            Buka Simulasi TG Combustion &rarr;
           </a>
         </article>
-      </div>
 
-      <section class="tips">
-        <h3>Panduan Cepat</h3>
-        <ul>
-          <li><strong>Rotasi &amp; Zoom:</strong> Seret (drag) untuk memutar tampilan 3D, gunakan scroll mouse atau cubit layar untuk memperbesar/memperkecil.</li>
-          <li><strong>Cache Browser:</strong> Jika setelah pembaruan file di GitHub tampilan belum berubah, tekan <strong>Ctrl + F5</strong> (atau <strong>Cmd + Shift + R</strong>).</li>
-        </ul>
-      </section>
-    </main>
-
-    <footer>
-      Belajar Dulu &bull; 3 Modul Simulasi 3D Interaktif
-    </footer>
-  </div>
-
-  <script>
-    const filterButtons = document.querySelectorAll(".filter-btn");
-    const cards = document.querySelectorAll(".card");
-
-    filterButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const category = btn.dataset.filter;
-
-        filterButtons.forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-
-        cards.forEach((card) => {
-          const matches = category === "all" || card.dataset.category === category;
-          card.hidden = !matches;
-        });
-      });
-    });
-  </script>
-</body>
-</html>
+        <article class="card" data-category="turbin-gas">
+          <div>
+            <div class="module-num">Simulasi 04</div>
+            <span class="tag">Turbin Gas</span>
+            <h2>Dinamika Termoakustik Turbin Gas</h2>
