@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Edukatif 3D Turbin Gas & Osilasi Termoakustik</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #f1f5f9;
+            overflow: hidden;
+            user-select: none;
+        }
+        /* Custom Scrollbar for Sidebar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.65);
+        }
+        /* Custom Range Input */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 9999px;
+        }
+        /* 3D Projected Label Styling */
+        .part-label-3d {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.15s ease;
+            z-index: 15;
+        }
+        .part-label-3d:hover {
+            transform: translate(-50%, -50%) scale(1.06);
+            z-index: 25;
+        }
+        @keyframes pulse-border {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+            50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+        }
+        .fault-pulse {
+            animation: pulse-border 2s infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex overflow-hidden bg-slate-950">
+
+    <!-- ===================================================================== -->
+    <!-- LEFT-DOCKED MINIMIZABLE LEARNING SIDEBAR (Width ~380px or Slim Bar)   -->
+    <!-- ===================================================================== -->
+    <aside id="sidebar" class="relative z-30 h-full w-[380px] max-w-[90vw] bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 transition-all duration-300 shadow-2xl">
+        
+        <!-- Expanded Sidebar Header -->
+        <div id="sidebar-header-expanded" class="px-4 py-3.5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-md">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-sm font-bold text-white truncate">Turbin Gas & Ruang Bakar</h1>
+                    <p class="text-[11px] text-slate-400 truncate">Modul Belajar 3D & Osilasi Termoakustik</p>
+                </div>
+            </div>
+            <button onclick="toggleSidebar()" title="Perkecil Panel (Minimize)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center font-bold text-base shrink-0 transition">
+                −
+            </button>
+        </div>
+
+        <!-- Collapsed Slim Edge Bar (Visible only when minimized) -->
+        <div id="sidebar-collapsed-bar" class="hidden flex-col items-center py-4 h-full w-full bg-slate-900 justify-between">
+            <div class="flex flex-col items-center gap-4">
+                <button onclick="toggleSidebar()" title="Buka Panel Belajar (Expand)" class="w-9 h-9 rounded-xl bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center font-bold text-lg shadow-lg transition">
+                    +
+                </button>
+                <div class="w-6 h-[1px] bg-slate-800"></div>
+                <!-- Quick Vertical Number Badges -->
+                <div id="collapsed-badges" class="flex flex-col gap-2"></div>
+            </div>
+            <div class="text-[10px] font-semibold tracking-widest text-slate-500 uppercase [writing-mode:vertical-rl] rotate-180">
+                Panel Belajar
+            </div>
+        </div>
+
+        <!-- Expanded Scrollable Content -->
+        <div id="sidebar-body" class="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
+
+            <!-- SECTION 1: LIVE STATUS & SIMULATION CONTROLS -->
+            <section class="bg-slate-800/50 rounded-xl p-3.5 border border-slate-700/70 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">1. Kontrol & Status Mesin</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-play-pause" onclick="togglePlayPause()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] transition flex items-center gap-1">
+                            <span>⏸</span> Pause
+                        </button>
+                        <button onclick="resetAllView()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium text-[11px] transition">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Speed / Load Slider -->
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                        <span class="text-slate-300 font-medium">Beban & Kecepatan Mesin (Load)</span>
+                        <span id="val-load" class="font-bold text-sky-400">85 %</span>
+                    </div>
+                    <input type="range" id="slider-load" min="40" max="120" step="5" value="85">
+                </div>
+
+                <!-- Beginner-Friendly Live Indicators -->
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                        <div class="text-[10px] text-slate-400">Campuran Udara</div>
+                        <div id="ind-mix" class="font-bold text-sky-300 text-[11px] mt-0.5">Seimbang</div>
+                    </div>
+                    <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                        <div class="text-[10px] text-slate-400">Stabilitas Api</div>
+                        <div id="ind-flame" class="font-bold text-emerald-400 text-[11px] mt-0.5">Stabil</div>
+                    </div>
+                    <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                        <div class="text-[10px] text-slate-400">Getaran Akustik</div>
+                        <div id="ind-vib" class="font-bold text-emerald-400 text-[11px] mt-0.5">Rendah</div>
+                    </div>
+                </div>
+
+                <!-- Plain-Language "What is happening right now" Status Box -->
+                <div id="live-status-box" class="bg-emerald-950/40 border border-emerald-500/40 rounded-lg p-2.5 text-[11px] text-emerald-100 leading-relaxed">
+                    <strong class="text-emerald-300 block mb-0.5">Apa yang sedang terjadi:</strong>
+                    Udara terkompresi bercampur merata dengan bahan bakar di nozel. Nyala api membakar stabil dan gelombang tekanan akustik tetap tenang.
+                </div>
+            </section>
+
+            <!-- SECTION 2: DISASSEMBLY / EXPLODED VIEW & HOUSING VISIBILITY -->
+            <section class="bg-slate-800/50 rounded-xl p-3.5 border border-slate-700/70 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">2. Bongkar Pasang & Tampilan 3D</span>
+                    <span id="val-explode" class="font-bold text-amber-300 text-[11px]">0 %</span>
+                </div>
+
+                <!-- Explode Slider -->
+                <div>
+                    <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                        <span>Rakit (Assemble)</span>
+                        <span>Bongkar (Exploded View)</span>
+                    </div>
+                    <input type="range" id="slider-explode" min="0" max="100" step="1" value="0">
+                </div>
+
+                <!-- Housing Visibility & Labels Toggles -->
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button id="btn-casing" onclick="cycleCasingVisibility()" class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-medium text-[11px] transition text-center">
+                        Casing Luar: <span class="text-sky-400 font-bold">Transparan</span>
+                    </button>
+                    <button id="btn-labels" onclick="toggle3DLabels()" class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-medium text-[11px] transition text-center">
+                        Label Angka 3D: <span class="text-emerald-400 font-bold">ON</span>
+                    </button>
+                </div>
+
+                <!-- Flow Direction Legend -->
+                <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-800 space-y-1.5">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Petunjuk Arah Aliran (3D Arrows)</div>
+                    <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span> Udara Kompresor</div>
+                        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0"></span> Injeksi Bahan Bakar</div>
+                        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0"></span> Gas Panas Ekspansi</div>
+                        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span> Gelombang Akustik p'</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: WORKING-PRINCIPLE & THERMOACOUSTIC PHENOMENA MODES -->
+            <section class="bg-slate-800/50 rounded-xl p-3.5 border border-slate-700/70 space-y-3">
+                <span class="block text-[11px] font-bold uppercase tracking-wider text-rose-400">3. Mode Kerja & Fenomena Akustik</span>
+                
+                <div class="grid grid-cols-1 gap-1.5">
+                    <button onclick="selectPhenomenon('normal')" id="mode-normal" class="mode-btn p-2.5 rounded-lg border border-emerald-500/60 bg-emerald-500/15 text-left transition">
+                        <div class="font-bold text-emerald-300 text-xs">1. Operasi Normal (Normal Operation)</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">Pembakaran tenang, gelombang tekanan & panas teredam.</div>
+                    </button>
+                    <button onclick="selectPhenomenon('rumble')" id="mode-rumble" class="mode-btn p-2.5 rounded-lg border border-slate-700 bg-slate-900/70 hover:bg-slate-800 text-left transition">
+                        <div class="font-bold text-sky-300 text-xs">2. Osilasi Frekuensi Rendah (Combustion Rumble)</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Campuran terlalu kurus memicu api berdenyut & liner bergetar.</div>
+                    </button>
+                    <button onclick="selectPhenomenon('screech')" id="mode-screech" class="mode-btn p-2.5 rounded-lg border border-slate-700 bg-slate-900/70 hover:bg-slate-800 text-left transition">
+                        <div class="font-bold text-amber-300 text-xs">3. Osilasi Frekuensi Tinggi & Flashback (Screech)</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Kadar H₂ tinggi mempercepat api merambat mundur ke nozel.</div>
+                    </button>
+                    <button onclick="selectPhenomenon('fatigue')" id="mode-fatigue" class="mode-btn p-2.5 rounded-lg border border-slate-700 bg-slate-900/70 hover:bg-slate-800 text-left transition">
+                        <div class="font-bold text-rose-300 text-xs">4. Kelelahan Akustik Sudu Turbin (NGV Fatigue)</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Gelombang tekanan kuat menghantam & menggetarkan sudu turbin.</div>
+                    </button>
+                </div>
+
+                <!-- Educational Breakdown Card for Active Phenomenon -->
+                <div id="phenomenon-card" class="bg-slate-950/90 rounded-xl p-3 border border-slate-800 space-y-2 text-[11px] leading-relaxed">
+                    <div>
+                        <span class="font-bold text-emerald-400">Fenomena (What Happens):</span>
+                        <p id="phenom-what" class="text-slate-300 mt-0.5">Nyala api membakar secara kontinu dan stabil di dalam ruang bakar tanpa lonjakan tekanan berulang.</p>
+                    </div>
+                    <div>
+                        <span class="font-bold text-sky-400">Penyebab Fisik (Why It Happens):</span>
+                        <p id="phenom-why" class="text-slate-300 mt-0.5">Fluktuasi pelepasan panas (q') berada di luar fase terhadap gelombang tekanan akustik (p'), sehingga energi suara langsung teredam.</p>
+                    </div>
+                    <div>
+                        <span class="font-bold text-amber-400">Tanda-Tanda (Observable Signs):</span>
+                        <p id="phenom-signs" class="text-slate-300 mt-0.5">Nyala api biru-jingga stabil, panah aliran gas panas mulus menuju sudu turbin, dan struktur mesin tidak bergetar.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 4: 7 COLOR-CODED SUB-COMPONENTS LIST & LEARNING CARD -->
+            <section class="bg-slate-800/50 rounded-xl p-3.5 border border-slate-700/70 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-purple-400">4. Komponen Utama (Klik 1–7)</span>
+                    <span class="text-[10px] text-slate-400">Klik di list atau objek 3D</span>
+                </div>
+
+                <!-- Component Selector Buttons (1 to 7) -->
+                <div id="component-list" class="space-y-1.5"></div>
+
+                <!-- Selected Component Learning Card -->
+                <div id="component-card" class="bg-slate-950/95 rounded-xl p-3.5 border border-slate-700 space-y-2.5 text-[11px] leading-relaxed">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                        <div class="flex items-center gap-2">
+                            <span id="comp-badge" class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-slate-950 text-xs" style="background-color: #f59e0b;">3</span>
+                            <h3 id="comp-title" class="font-bold text-white text-xs">Dinding Ruang Bakar (Combustion Liner)</h3>
+                        </div>
+                        <button onclick="focusWholeEngine()" class="text-[10px] text-sky-400 hover:underline shrink-0">Lihat Semua</button>
+                    </div>
+
+                    <div>
+                        <span class="font-bold text-sky-300">(a) Peran Utama:</span>
+                        <p id="comp-role" class="text-slate-300 mt-0.5"></p>
+                    </div>
+                    <div>
+                        <span class="font-bold text-emerald-300">(b) Prinsip Kerja Normal:</span>
+                        <p id="comp-work" class="text-slate-300 mt-0.5"></p>
+                    </div>
+                    <div>
+                        <span class="font-bold text-amber-300">(c) Material & Karakteristik:</span>
+                        <p id="comp-mat" class="text-slate-300 mt-0.5"></p>
+                    </div>
+                    <div>
+                        <span class="font-bold text-rose-300">(d) Dampak Saat Terjadi Gangguan:</span>
+                        <p id="comp-fault" class="text-slate-300 mt-0.5"></p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- FULL RIGHT 3D CANVAS VIEWPORT                                         -->
+    <!-- ===================================================================== -->
+    <main id="viewport-wrapper" class="relative flex-1 h-full overflow-hidden bg-slate-950">
+        <!-- WebGL Container -->
+        <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+        <!-- 3D Projected Number Badges & Component Labels Layer -->
+        <div id="labels-overlay" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+        <!-- Subtle Camera Hint Pill (Bottom Right, non-overlapping) -->
+        <div class="absolute bottom-3 right-3 z-20 pointer-events-none bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-full text-[11px] text-slate-400 hidden sm:flex items-center gap-2">
+            <span>🖱️ Drag: Putar</span>
+            <span>•</span>
+            <span>Scroll: Zoom</span>
+            <span>•</span>
+            <span>Klik Komponen: Fokus & Belajar</span>
+        </div>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. EDUCATIONAL DATA: 7 COLOR-CODED COMPONENTS & 4 PHENOMENA MODES
+        // =========================================================================
+        const COMPONENTS = [
+            {
+                id: 1,
+                key: 'compressor',
+                name: 'Kompresor Aksial (Air Intake & Compressor)',
+                shortName: '1. Kompresor Aksial',
+                color: '#38bdf8',
+                hex: 0x38bdf8,
+                cameraPos: new THREE.Vector3(-4.2, 2.0, 5.8),
+                lookAt: new THREE.Vector3(-4.2, 0, 0),
+                explodeOffset: new THREE.Vector3(-2.6, 0, 0),
+                labelAnchor: new THREE.Vector3(-4.4, 1.85, 0),
+                role: 'Menghisap udara atmosfer dan menaikkan tekanan serta suhunya secara bertahap sebelum masuk ke ruang bakar.',
+                work: 'Deretan sudu berputar (rotor) mempercepat udara, lalu sudu diam (stator) mengubah kecepatan tersebut menjadi tekanan tinggi (rasio kompresi 15:1–20:1).',
+                material: 'Paduan Titanium (Ti-6Al-4V) di tingkat depan yang ringan dan kuat, serta paduan Nikel di tingkat belakang yang lebih panas.',
+                fault: 'Jika terjadi gelombang tekanan balik ekstrem dari ruang bakar, aliran udara dapat terganggu (compressor surge) dan memicu getaran pada sudu.'
+            },
+            {
+                id: 2,
+                key: 'nozzle',
+                name: 'Nozel Bahan Bakar & Swirler (Fuel Injector)',
+                shortName: '2. Nozel & Swirler',
+                color: '#22c55e',
+                hex: 0x22c55e,
+                cameraPos: new THREE.Vector3(-1.5, 1.4, 3.6),
+                lookAt: new THREE.Vector3(-1.45, 0, 0),
+                explodeOffset: new THREE.Vector3(-1.2, 0.85, 0),
+                labelAnchor: new THREE.Vector3(-1.55, 1.35, 0),
+                role: 'Menyemprotkan bahan bakar dan memutar udara (swirl) agar tercipta campuran udara-bahan bakar yang homogen sebelum dibakar.',
+                work: 'Baling-baling swirler menciptakan pusaran resirkulasi untuk menahan nyala api tetap stabil di depan nozel tanpa padam tertiup angin kencang.',
+                material: 'Baja tahan karat khusus dan superalloy tahan panas tinggi dengan saluran injeksi presisi mikro.',
+                fault: 'Pada fenomena Flashback (kadar H₂ tinggi), nyala api merambat mundur masuk ke dalam nozel dan dapat melelehkan ujung injektor.'
+            },
+            {
+                id: 3,
+                key: 'liner',
+                name: 'Dinding Ruang Bakar (Combustion Liner)',
+                shortName: '3. Combustion Liner',
+                color: '#f59e0b',
+                hex: 0xf59e0b,
+                cameraPos: new THREE.Vector3(0.0, 1.5, 4.2),
+                lookAt: new THREE.Vector3(0.0, 0, 0),
+                explodeOffset: new THREE.Vector3(0.0, 1.15, 0),
+                labelAnchor: new THREE.Vector3(0.0, 1.5, 0),
+                role: 'Wadah silinder berlubang tempat berlangsungnya pembakaran sekaligus mengatur masuknya udara pendingin dan udara pengencer (dilution).',
+                work: 'Lubang-lubang di dinding liner memasukkan udara kompresor untuk membentuk lapisan film pendingin dinding dan menurunkan suhu gas sebelum masuk turbin.',
+                material: 'Superalloy berbasis Nikel/Kobalt dengan lapisan keramik Thermal Barrier Coating (TBC) untuk menahan suhu > 1.400°C.',
+                fault: 'Osilasi tekanan akustik (Rumble/Humming) mengguncang dinding liner berulang kali, memicu keretakan akibat kelelahan getaran (High-Cycle Fatigue).'
+            },
+            {
+                id: 4,
+                key: 'flame',
+                name: 'Zona Nyala Api & Pelepasan Panas (Flame Zone)',
+                shortName: '4. Zona Nyala Api q\'',
+                color: '#ef4444',
+                hex: 0xef4444,
+                cameraPos: new THREE.Vector3(-0.2, 1.2, 3.5),
+                lookAt: new THREE.Vector3(-0.2, 0, 0),
+                explodeOffset: new THREE.Vector3(0.0, 0.0, 0),
+                labelAnchor: new THREE.Vector3(-0.35, 0.95, 0),
+                role: 'Pusat reaksi kimia pembakaran yang mengubah energi kimia bahan bakar menjadi energi panas dan ekspansi gas bertekanan.',
+                work: 'Pada operasi normal, pelepasan panas berlangsung stabil dan terkendali di zona primer tanpa beresonansi dengan gelombang suara ruang bakar.',
+                material: 'Plasma gas hasil pembakaran bersuhu 1.300°C–1.600°C dengan struktur pusaran aerodinamis.',
+                fault: 'Ketika fluktuasi panas q\' berdenyut sefase dengan tekanan akustik p\' (Kriteria Rayleigh), api membesar-mengecil secara liar dan memperkuat getaran.'
+            },
+            {
+                id: 5,
+                key: 'ngv',
+                name: 'Saluran Transisi & Sudu Pengarah (NGV)',
+                shortName: '5. Sudu Pengarah (NGV)',
+                color: '#a855f7',
+                hex: 0xa855f7,
+                cameraPos: new THREE.Vector3(2.0, 1.4, 3.8),
+                lookAt: new THREE.Vector3(2.0, 0, 0),
+                explodeOffset: new THREE.Vector3(1.1, 0.85, 0),
+                labelAnchor: new THREE.Vector3(2.0, 1.4, 0),
+                role: 'Mengarahkan dan mempercepat aliran gas panas dari ruang bakar agar menumbuk sudu rotor turbin pada sudut yang optimal.',
+                work: 'Sudu diam (Nozzle Guide Vanes / NGV) menyempitkan saluran aliran sehingga energi tekanan dan panas berubah menjadi kecepatan gas tinggi.',
+                material: 'Superalloy kristal tunggal (Single-Crystal Nickel) dilengkapi saluran pendingin udara internal (internal film cooling).',
+                fault: 'Gelombang tekanan akustik frekuensi tinggi (Screech) menghantam langsung sudu NGV, menyebabkan resonansi getaran dan erosi termal.'
+            },
+            {
+                id: 6,
+                key: 'turbine',
+                name: 'Rotor Turbin & Poros Utama (Turbine Rotor)',
+                shortName: '6. Rotor Turbin & Poros',
+                color: '#ec4899',
+                hex: 0xec4899,
+                cameraPos: new THREE.Vector3(3.3, 1.8, 5.2),
+                lookAt: new THREE.Vector3(3.1, 0, 0),
+                explodeOffset: new THREE.Vector3(2.3, 0, 0),
+                labelAnchor: new THREE.Vector3(3.2, 1.75, 0),
+                role: 'Menyerap energi kinetik dan termal gas panas untuk memutar poros utama (menggerakkan kompresor dan generator listrik).',
+                work: 'Gas panas berekspansi melewati deretan sudu rotor turbin, menghasilkan torsi putaran ribuan RPM secara kontinu.',
+                material: 'Superalloy Nikel tahan mulur (creep-resistant) dengan lapisan keramik pelindung panas.',
+                fault: 'Pulsasi tekanan dan suhu dari ruang bakar menyebabkan fluktuasi torsi poros serta kelelahan mekanis pada akar sudu turbin.'
+            },
+            {
+                id: 7,
+                key: 'casing',
+                name: 'Casing Luar Bertekanan (Outer Casing)',
+                shortName: '7. Casing Luar',
+                color: '#64748b',
+                hex: 0x64748b,
+                cameraPos: new THREE.Vector3(0.5, 3.2, 10.5),
+                lookAt: new THREE.Vector3(0.0, 0, 0),
+                explodeOffset: new THREE.Vector3(0.0, 2.2, 0),
+                labelAnchor: new THREE.Vector3(-2.2, 2.05, 0),
+                role: 'Selubung struktural bertekanan tinggi yang menyalurkan udara dari kompresor mengelilingi luar liner dan menopang seluruh komponen.',
+                work: 'Menahan tekanan internal mesin (15–25 bar) sekaligus menjadi saluran annulus udara dingin menuju lubang-lubang liner.',
+                material: 'Baja paduan tempa (Forged Alloy Steel) berdinding tebal yang tahan tekanan tinggi.',
+                fault: 'Osilasi tekanan kuat di ruang bakar merambat ke casing sebagai getaran struktur dan kebisingan akustik eksternal.'
+            }
+        ];
+
+        const PHENOMENA = {
+            normal: {
+                title: 'Operasi Normal (Normal Operation)',
+                mixText: 'Seimbang',
+                mixClass: 'font-bold text-sky-300 text-[11px] mt-0.5',
+                flameText: 'Stabil',
+                flameClass: 'font-bold text-emerald-400 text-[11px] mt-0.5',
+                vibText: 'Rendah',
+                vibClass: 'font-bold text-emerald-400 text-[11px] mt-0.5',
+                statusBoxClass: 'bg-emerald-950/40 border border-emerald-500/40 rounded-lg p-2.5 text-[11px] text-emerald-100 leading-relaxed',
+                statusTitleClass: 'text-emerald-300 block mb-0.5',
+                statusText: 'Udara terkompresi bercampur merata dengan bahan bakar di nozel. Nyala api membakar stabil dan gelombang tekanan akustik tetap tenang.',
+                what: 'Nyala api membakar secara kontinu dan stabil di dalam ruang bakar tanpa lonjakan tekanan berulang.',
+                why: 'Fluktuasi pelepasan panas (q\') berada di luar fase terhadap gelombang tekanan akustik (p\'), sehingga energi suara langsung teredam.',
+                signs: 'Nyala api biru-jingga stabil, panah aliran gas panas mulus menuju sudu turbin, dan struktur mesin tidak bergetar.'
+            },
+            rumble: {
+                title: 'Osilasi Frekuensi Rendah (Combustion Rumble)',
+                mixText: 'Terlalu Kurus',
+                mixClass: 'font-bold text-sky-300 text-[11px] mt-0.5',
+                flameText: 'Berdenyut',
+                flameClass: 'font-bold text-amber-400 text-[11px] mt-0.5',
+                vibText: 'Sedang-Tinggi',
+                vibClass: 'font-bold text-amber-400 text-[11px] mt-0.5',
+                statusBoxClass: 'bg-amber-950/40 border border-amber-500/50 rounded-lg p-2.5 text-[11px] text-amber-100 leading-relaxed',
+                statusTitleClass: 'text-amber-300 block mb-0.5',
+                statusText: 'Campuran bahan bakar terlalu kurus (lean). Nyala api nyaris padam dan menyala ulang berulang kali, memicu gelombang tekanan berfrekuensi rendah (30–80 Hz).',
+                what: 'Terjadi pulsasi nyala api berirama lambat disertai gelombang tekanan berdiri (+p\' merah dan -p\' biru) yang mengguncang dinding liner.',
+                why: 'Mendekati batas Lean Blowout (LBO), fluktuasi laju pembakaran q\' menjadi sefase dengan gelombang tekanan ruang bakar (Kriteria Rayleigh positif).',
+                signs: 'Nyala api mengembang-mengempis secara jelas, aliran partikel tersendat-sendat, dan dinding combustion liner bergetar.'
+            },
+            screech: {
+                title: 'Osilasi Frekuensi Tinggi & Flashback (Screech)',
+                mixText: 'Kaya H₂ Cepat',
+                mixClass: 'font-bold text-amber-300 text-[11px] mt-0.5',
+                flameText: 'Flashback!',
+                flameClass: 'font-bold text-rose-400 text-[11px] mt-0.5',
+                vibText: 'Tinggi (Cepat)',
+                vibClass: 'font-bold text-rose-400 text-[11px] mt-0.5',
+                statusBoxClass: 'bg-rose-950/45 border border-rose-500/60 rounded-lg p-2.5 text-[11px] text-rose-100 leading-relaxed fault-pulse',
+                statusTitleClass: 'text-rose-300 block mb-0.5',
+                statusText: 'Peringatan Flashback! Kandungan Hidrogen (H₂) tinggi mempercepat rambat api melampaui kecepatan udara sehingga api mundur mendekati nozel bahan bakar.',
+                what: 'Muncul getaran akustik frekuensi tinggi (1.000+ Hz) dan pangkal api bergeser ke hulu menempel pada mulut fuel nozzle.',
+                why: 'Hidrogen memiliki kecepatan nyala api jauh lebih tinggi daripada gas alam, memperpendek waktu tunda pembakaran dan memicu resonansi akustik cepat.',
+                signs: 'Cincin gelombang tekanan berosilasi sangat cepat, nozel bahan bakar memerah akibat panas berlebih, dan api bergeser ke kiri.'
+            },
+            fatigue: {
+                title: 'Kelelahan Akustik Sudu Turbin (NGV Fatigue)',
+                mixText: 'Pulsasi Kuat',
+                mixClass: 'font-bold text-rose-300 text-[11px] mt-0.5',
+                flameText: 'Tidak Stabil',
+                flameClass: 'font-bold text-rose-400 text-[11px] mt-0.5',
+                vibText: 'Ekstrem',
+                vibClass: 'font-bold text-rose-400 text-[11px] mt-0.5',
+                statusBoxClass: 'bg-rose-950/50 border border-rose-500/70 rounded-lg p-2.5 text-[11px] text-rose-100 leading-relaxed fault-pulse',
+                statusTitleClass: 'text-rose-300 block mb-0.5',
+                statusText: 'Gelombang tekanan akustik besar dari ruang bakar merambat ke hilir menghantam Sudu Pengarah (NGV) dan Rotor Turbin, memicu getaran resonansi!',
+                what: 'Gelombang tekanan tinggi (+p\') secara berulang menghantam sudu pengarah (NGV) dan roda turbin, menyebabkan getaran mekanis dan panas berlebih.',
+                why: 'Amplitudo osilasi akustik ruang bakar mencapai siklus batas (Limit Cycle) dan frekuensi getarannya mendekati frekuensi natural sudu turbin.',
+                signs: 'Gelombang tekanan merah-biru sangat kontras, sudu NGV & turbin bergetar dan berpendar panas merah terang.'
+            }
+        };
+
+        // =========================================================================
+        // 2. SIMULATION STATE
+        // =========================================================================
+        const simState = {
+            isPlaying: true,
+            loadPct: 85,
+            explodePct: 0,
+            casingMode: 'transparent', // 'transparent', 'visible', 'hidden'
+            showLabels: true,
+            activeMode: 'normal',
+            selectedPartKey: 'liner',
+            sidebarCollapsed: false
+        };
+
+        // =========================================================================
+        // 3. THREE.JS 3D SCENE SETUP & PROCEDURAL GAS TURBINE GEOMETRY
+        // =========================================================================
+        let scene, camera, renderer, controls;
+        let partGroups = {};     // Maps key -> THREE.Group
+        let partBasePos = {};    // Maps key -> THREE.Vector3
+        let raycastMeshes = [];  // Clickable meshes with userData.partKey
+        let partMaterials = {};  // Store primary materials for highlight effects
+
+        // Animated sub-elements
+        let compressorRotor, turbineRotor, mainShaft;
+        let flameCoreMesh, flameOuterMesh, nozzleTips = [];
+        let ngvVanesGroup, linerCylinderMesh;
+        let acousticWaveRings = [];
+        let flowArrowGroups = { air: [], fuel: [], hotGas: [] };
+        let particleSystem, particlePositions, particleColors, particleMeta;
+        const PARTICLE_COUNT = 2200;
+
+        // Smooth camera interpolation targets
+        let targetCamPos = new THREE.Vector3(0.2, 2.2, 8.6);
+        let targetLookAt = new THREE.Vector3(-0.2, 0.0, 0.0);
+        let isCameraMoving = false;
+
+        function init3DScene() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0b1120);
+            scene.fog = new THREE.FogExp2(0x0b1120, 0.022);
+
+            camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.copy(targetCamPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 2.4;
+            controls.maxDistance = 20;
+            controls.target.copy(targetLookAt);
+            controls.addEventListener('start', () => { isCameraMoving = false; });
+
+            // Studio Lighting for Clear Educational Readability
+            const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.1);
+            scene.add(hemiLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            keyLight.position.set(6, 10, 8);
+            scene.add(keyLight);
+
+            const backLight = new THREE.DirectionalLight(0x38bdf8, 0.9);
+            backLight.position.set(-7, -5, -8);
+            scene.add(backLight);
+
+            const flameLight = new THREE.PointLight(0xff6b00, 3.2, 8);
+            flameLight.position.set(-0.1, 0, 0);
+            flameLight.name = 'flameLight';
+            scene.add(flameLight);
+
+            // Subtle Floor Grid
+            const grid = new THREE.GridHelper(28, 28, 0x1e293b, 0x111827);
+            grid.position.y = -2.8;
+            scene.add(grid);
+
+            buildAllSubComponents();
+            buildFlowDirectionArrows();
+            buildAcousticStandingWaves();
+            buildFlowParticles();
+            setupRaycasting();
+
+            window.addEventListener('resize', handleResize);
+        }
+
+        function registerClickableMesh(mesh, partKey) {
+            mesh.userData.partKey = partKey;
+            raycastMeshes.push(mesh);
+        }
+
+        function buildAllSubComponents() {
+            const cutStart = Math.PI * 0.78;
+            const cutLength = Math.PI * 1.22;
+
+            // -----------------------------------------------------------------
+            // 1. AIR INTAKE & AXIAL COMPRESSOR (#38bdf8)
+            // -----------------------------------------------------------------
+            const compGroup = new THREE.Group();
+            const compMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8, metalness: 0.65, roughness: 0.3, side: THREE.DoubleSide
+            });
+            const compHubMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b, metalness: 0.75, roughness: 0.35
+            });
+            partMaterials.compressor = compMat;
+
+            // Nose Cone
+            const coneGeo = new THREE.ConeGeometry(0.45, 1.0, 28);
+            coneGeo.rotateZ(Math.PI / 2);
+            const noseCone = new THREE.Mesh(coneGeo, compMat);
+            noseCone.position.x = -6.2;
+            compGroup.add(noseCone);
+            registerClickableMesh(noseCone, 'compressor');
+
+            // 7 Compressor Rotor Stages
+            compressorRotor = new THREE.Group();
+            for (let i = 0; i < 7; i++) {
+                const t = i / 6;
+                const xPos = -5.4 + i * 0.48;
+                const outerR = 1.62 - t * 0.45;
+                const hubR = 0.45 + t * 0.14;
+
+                const discGeo = new THREE.CylinderGeometry(hubR, hubR, 0.22, 24);
+                discGeo.rotateZ(Math.PI / 2);
+                const disc = new THREE.Mesh(discGeo, compHubMat);
+                disc.position.x = xPos;
+                compressorRotor.add(disc);
+                registerClickableMesh(disc, 'compressor');
+
+                const bladeLen = outerR - hubR;
+                const bladeGeo = new THREE.BoxGeometry(0.05, bladeLen, 0.16);
+                const bladeCount = 20 - i;
+                for (let b = 0; b < bladeCount; b++) {
+                    const ang = (b / bladeCount) * Math.PI * 2;
+                    const blade = new THREE.Mesh(bladeGeo, compMat);
+                    blade.position.set(xPos, Math.cos(ang) * (hubR + bladeLen * 0.5), Math.sin(ang) * (hubR + bladeLen * 0.5));
+                    blade.rotation.x = ang;
+                    blade.rotation.y = 0.42;
+                    compressorRotor.add(blade);
+                    registerClickableMesh(blade, 'compressor');
+                }
+            }
+            compGroup.add(compressorRotor);
+            scene.add(compGroup);
+            partGroups.compressor = compGroup;
+            partBasePos.compressor = compGroup.position.clone();
+
+            // -----------------------------------------------------------------
+            // 2. FUEL INJECTOR & SWIRLER NOZZLE (#22c55e)
+            // -----------------------------------------------------------------
+            const nozzleGroup = new THREE.Group();
+            const nozzleMat = new THREE.MeshStandardMaterial({
+                color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.25, metalness: 0.6, roughness: 0.3
+            });
+            const swirlerMat = new THREE.MeshStandardMaterial({
+                color: 0x86efac, metalness: 0.7, roughness: 0.25
+            });
+            partMaterials.nozzle = nozzleMat;
+
+            nozzleTips = [];
+            const nozzleCount = 8;
+            for (let n = 0; n < nozzleCount; n++) {
+                const ang = (n / nozzleCount) * Math.PI * 2;
+                if (ang > 0.72 && ang < 2.15) continue; // Keep cutaway view open
+                const ny = Math.cos(ang) * 0.96;
+                const nz = Math.sin(ang) * 0.96;
+
+                // Injector Stem
+                const stemGeo = new THREE.CylinderGeometry(0.05, 0.075, 0.52, 14);
+                stemGeo.rotateZ(Math.PI / 2);
+                const stem = new THREE.Mesh(stemGeo, nozzleMat);
+                stem.position.set(-1.55, ny, nz);
+                nozzleGroup.add(stem);
+                registerClickableMesh(stem, 'nozzle');
+                nozzleTips.push(stem);
+
+                // Swirler Collar
+                const collarGeo = new THREE.TorusGeometry(0.15, 0.028, 10, 20);
+                collarGeo.rotateY(Math.PI / 2);
+                const collar = new THREE.Mesh(collarGeo, swirlerMat);
+                collar.position.set(-1.32, ny, nz);
+                nozzleGroup.add(collar);
+                registerClickableMesh(collar, 'nozzle');
+            }
+            scene.add(nozzleGroup);
+            partGroups.nozzle = nozzleGroup;
+            partBasePos.nozzle = nozzleGroup.position.clone();
+
+            // -----------------------------------------------------------------
+            // 3. COMBUSTION LINER & DILUTION HOLES (#f59e0b)
+            // -----------------------------------------------------------------
+            const linerGroup = new THREE.Group();
+            const linerMat = new THREE.MeshStandardMaterial({
+                color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.18, metalness: 0.65, roughness: 0.35, side: THREE.DoubleSide
+            });
+            partMaterials.liner = linerMat;
+
+            // Outer Cutaway Liner Wall
+            const linerOuterGeo = new THREE.CylinderGeometry(1.16, 1.36, 3.2, 40, 1, true, cutStart, cutLength);
+            linerOuterGeo.rotateZ(Math.PI / 2);
+            linerCylinderMesh = new THREE.Mesh(linerOuterGeo, linerMat);
+            linerCylinderMesh.position.x = 0.05;
+            linerGroup.add(linerCylinderMesh);
+            registerClickableMesh(linerCylinderMesh, 'liner');
+
+            // Inner Annular Liner Wall
+            const linerInnerGeo = new THREE.CylinderGeometry(0.65, 0.60, 3.2, 32, 1, true);
+            linerInnerGeo.rotateZ(Math.PI / 2);
+            const linerInner = new THREE.Mesh(linerInnerGeo, linerMat);
+            linerInner.position.x = 0.05;
+            linerGroup.add(linerInner);
+            registerClickableMesh(linerInner, 'liner');
+
+            // Dilution & Cooling Air Holes (Blue rings)
+            const holeRingX = [-0.65, 0.1, 0.85];
+            const holeRadii = [0.055, 0.075, 0.095];
+            const holeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+            holeRingX.forEach((hx, idx) => {
+                const rHole = holeRadii[idx];
+                const holeGeo = new THREE.RingGeometry(rHole, rHole + 0.025, 16);
+                for (let a = 0; a < 14; a++) {
+                    const ang = (a / 14) * Math.PI * 2;
+                    if (ang > 0.25 && ang < 2.65) continue;
+                    const linerR = 1.30 - ((hx + 1.55) / 3.2) * 0.18;
+                    const ring = new THREE.Mesh(holeGeo, holeMat);
+                    ring.position.set(hx, Math.cos(ang) * linerR, Math.sin(ang) * linerR);
+                    ring.lookAt(hx, 0, 0);
+                    linerGroup.add(ring);
+                }
+            });
+
+            scene.add(linerGroup);
+            partGroups.liner = linerGroup;
+            partBasePos.liner = linerGroup.position.clone();
+
+            // -----------------------------------------------------------------
+            // 4. REACTION FLAME ZONE (#ef4444)
+            // -----------------------------------------------------------------
+            const flameGroup = new THREE.Group();
+            const flameCoreMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+            });
+            partMaterials.flame = flameCoreMat;
+
+            const flameCoreGeo = new THREE.CylinderGeometry(0.92, 0.74, 2.35, 32, 1, true, cutStart, cutLength);
+            flameCoreGeo.rotateZ(Math.PI / 2);
+            flameCoreMesh = new THREE.Mesh(flameCoreGeo, flameCoreMat);
+            flameCoreMesh.position.x = -0.15;
+            flameGroup.add(flameCoreMesh);
+            registerClickableMesh(flameCoreMesh, 'flame');
+
+            const flameOuterGeo = new THREE.CylinderGeometry(1.08, 0.84, 2.75, 32, 1, true, cutStart, cutLength);
+            flameOuterGeo.rotateZ(Math.PI / 2);
+            const flameOuterMat = new THREE.MeshBasicMaterial({
+                color: 0xef4444, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+            });
+            flameOuterMesh = new THREE.Mesh(flameOuterGeo, flameOuterMat);
+            flameOuterMesh.position.x = 0.05;
+            flameGroup.add(flameOuterMesh);
+            registerClickableMesh(flameOuterMesh, 'flame');
+
+            scene.add(flameGroup);
+            partGroups.flame = flameGroup;
+            partBasePos.flame = flameGroup.position.clone();
+
+            // -----------------------------------------------------------------
+            // 5. TRANSITION PIECE & NOZZLE GUIDE VANES / NGV (#a855f7)
+            // -----------------------------------------------------------------
+            const ngvContainer = new THREE.Group();
+            const ngvMat = new THREE.MeshStandardMaterial({
+                color: 0xa855f7, emissive: 0x6b21a8, emissiveIntensity: 0.25, metalness: 0.7, roughness: 0.3, side: THREE.DoubleSide
+            });
+            partMaterials.ngv = ngvMat;
+
+            // Transition Duct Collar
+            const transGeo = new THREE.CylinderGeometry(1.12, 1.16, 0.55, 36, 1, true, cutStart, cutLength);
+            transGeo.rotateZ(Math.PI / 2);
+            const transMesh = new THREE.Mesh(transGeo, ngvMat);
+            transMesh.position.x = 1.85;
+            ngvContainer.add(transMesh);
+            registerClickableMesh(transMesh, 'ngv');
+
+            // Stationary Stator Vanes (NGV)
+            ngvVanesGroup = new THREE.Group();
+            const vaneGeo = new THREE.BoxGeometry(0.08, 0.56, 0.22);
+            for (let g = 0; g < 24; g++) {
+                const ang = (g / 24) * Math.PI * 2;
+                if (ang > 0.3 && ang < 2.5) continue;
+                const vane = new THREE.Mesh(vaneGeo, ngvMat);
+                vane.position.set(2.15, Math.cos(ang) * 0.90, Math.sin(ang) * 0.90);
+                vane.rotation.x = ang;
+                vane.rotation.y = -0.52;
+                ngvVanesGroup.add(vane);
+                registerClickableMesh(vane, 'ngv');
+            }
+            ngvContainer.add(ngvVanesGroup);
+            scene.add(ngvContainer);
+            partGroups.ngv = ngvContainer;
+            partBasePos.ngv = ngvContainer.position.clone();
+
+            // -----------------------------------------------------------------
+            // 6. TURBINE ROTOR & MAIN SHAFT (#ec4899)
+            // -----------------------------------------------------------------
+            const turbineGroup = new THREE.Group();
+            const turbineMat = new THREE.MeshStandardMaterial({
+                color: 0xec4899, emissive: 0x9d174d, emissiveIntensity: 0.2, metalness: 0.72, roughness: 0.28
+            });
+            const shaftMat = new THREE.MeshStandardMaterial({
+                color: 0xcbd5e1, metalness: 0.85, roughness: 0.25
+            });
+            partMaterials.turbine = turbineMat;
+
+            // Central Main Shaft connecting Turbine & Compressor
+            const shaftGeo = new THREE.CylinderGeometry(0.30, 0.30, 10.2, 28);
+            shaftGeo.rotateZ(Math.PI / 2);
+            mainShaft = new THREE.Mesh(shaftGeo, shaftMat);
+            mainShaft.position.x = -0.9;
+            turbineGroup.add(mainShaft);
+            registerClickableMesh(mainShaft, 'turbine');
+
+            // 3 High-Temperature Turbine Stages
+            turbineRotor = new THREE.Group();
+            for (let t = 0; t < 3; t++) {
+                const xPos = 2.55 + t * 0.62;
+                const outerR = 1.24 + t * 0.20;
+                const hubR = 0.56 - t * 0.04;
+                const bladeLen = outerR - hubR;
+
+                const discGeo = new THREE.CylinderGeometry(hubR, hubR, 0.24, 24);
+                discGeo.rotateZ(Math.PI / 2);
+                const disc = new THREE.Mesh(discGeo, shaftMat);
+                disc.position.x = xPos;
+                turbineRotor.add(disc);
+                registerClickableMesh(disc, 'turbine');
+
+                const bGeo = new THREE.BoxGeometry(0.07, bladeLen, 0.20);
+                for (let b = 0; b < 24; b++) {
+                    const ang = (b / 24) * Math.PI * 2;
+                    const blade = new THREE.Mesh(bGeo, turbineMat);
+                    blade.position.set(xPos, Math.cos(ang) * (hubR + bladeLen * 0.5), Math.sin(ang) * (hubR + bladeLen * 0.5));
+                    blade.rotation.x = ang;
+                    blade.rotation.y = 0.52;
+                    turbineRotor.add(blade);
+                    registerClickableMesh(blade, 'turbine');
+                }
+            }
+            turbineGroup.add(turbineRotor);
+            scene.add(turbineGroup);
+            partGroups.turbine = turbineGroup;
+            partBasePos.turbine = turbineGroup.position.clone();
+
+            // -----------------------------------------------------------------
+            // 7. OUTER PRESSURE CASING (#64748b)
+            // -----------------------------------------------------------------
+            const casingGroup = new THREE.Group();
+            const casingMat = new THREE.MeshStandardMaterial({
+                color: 0x64748b, metalness: 0.65, roughness: 0.4, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false
+            });
+            partMaterials.casing = casingMat;
+
+            const addCasingSeg = (rTop, rBot, len, x) => {
+                const geo = new THREE.CylinderGeometry(rTop, rBot, len, 40, 1, true, cutStart, cutLength);
+                geo.rotateZ(Math.PI / 2);
+                const mesh = new THREE.Mesh(geo, casingMat);
+                mesh.position.x = x;
+                casingGroup.add(mesh);
+                registerClickableMesh(mesh, 'casing');
+            };
+            addCasingSeg(1.70, 1.92, 1.0, -6.0);
+            addCasingSeg(1.22, 1.70, 3.6, -3.7);
+            addCasingSeg(1.58, 1.58, 3.8, -0.05);
+            addCasingSeg(1.92, 1.32, 3.4, 3.5);
+
+            scene.add(casingGroup);
+            partGroups.casing = casingGroup;
+            partBasePos.casing = casingGroup.position.clone();
+        }
+
+        // =========================================================================
+        // 4. EXPLICIT 3D FLOW ARROWS & STANDING ACOUSTIC WAVE RINGS
+        // =========================================================================
+        function create3DArrow(colorHex, scale = 1.0) {
+            const arrowGroup = new THREE.Group();
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            const shaftGeo = new THREE.CylinderGeometry(0.025 * scale, 0.025 * scale, 0.32 * scale, 10);
+            shaftGeo.rotateZ(-Math.PI / 2);
+            const shaft = new THREE.Mesh(shaftGeo, mat);
+            shaft.position.x = -0.16 * scale;
+
+            const headGeo = new THREE.ConeGeometry(0.075 * scale, 0.18 * scale, 12);
+            headGeo.rotateZ(-Math.PI / 2);
+            const head = new THREE.Mesh(headGeo, mat);
+            head.position.x = 0.08 * scale;
+
+            arrowGroup.add(shaft, head);
+            return arrowGroup;
+        }
+
+        function buildFlowDirectionArrows() {
+            // Blue Compressed Air Arrows (Intake -> Compressor -> Annulus -> Dilution Holes)
+            const airPositions = [
+                { x: -6.4, y: 1.15, z: 0.4, rotZ: 0 },
+                { x: -3.8, y: 1.10, z: 0.45, rotZ: -0.08 },
+                { x: -0.9, y: 1.42, z: 0.3, rotZ: 0 },
+                { x: 0.1, y: 1.32, z: 0.25, rotZ: -0.55 } // Entering dilution hole
+            ];
+            airPositions.forEach((cfg, idx) => {
+                const arrow = create3DArrow(0x38bdf8, 1.05);
+                arrow.position.set(cfg.x, cfg.y, cfg.z);
+                arrow.rotation.z = cfg.rotZ;
+                arrow.userData = { baseX: cfg.x, baseY: cfg.y, phase: idx * 1.4, rotZ: cfg.rotZ };
+                scene.add(arrow);
+                flowArrowGroups.air.push(arrow);
+            });
+
+            // Green Fuel Injection Arrows entering Swirler Nozzle
+            const fuelPositions = [
+                { x: -1.75, y: 0.96, z: 0.25 },
+                { x: -1.75, y: -0.96, z: 0.25 }
+            ];
+            fuelPositions.forEach((cfg, idx) => {
+                const arrow = create3DArrow(0x22c55e, 0.95);
+                arrow.position.set(cfg.x, cfg.y, cfg.z);
+                arrow.userData = { baseX: cfg.x, baseY: cfg.y, phase: idx * 1.5 };
+                scene.add(arrow);
+                flowArrowGroups.fuel.push(arrow);
+            });
+
+            // Red/Orange Hot Combustion Gas Arrows expanding through NGV & Turbine
+            const gasPositions = [
+                { x: 0.85, y: 0.92, z: 0.3 },
+                { x: 2.15, y: 0.95, z: 0.3 },
+                { x: 3.45, y: 1.12, z: 0.35 }
+            ];
+            gasPositions.forEach((cfg, idx) => {
+                const arrow = create3DArrow(0xf97316, 1.15);
+                arrow.position.set(cfg.x, cfg.y, cfg.z);
+                arrow.userData = { baseX: cfg.x, baseY: cfg.y, phase: idx * 1.2 };
+                scene.add(arrow);
+                flowArrowGroups.hotGas.push(arrow);
+            });
+        }
+
+        function buildAcousticStandingWaves() {
+            const count = 14;
+            for (let i = 0; i < count; i++) {
+                const normX = i / (count - 1); // 0 (nozzle) to 1 (NGV)
+                const xPos = -1.25 + normX * 3.0;
+                const radius = 1.00 - normX * 0.08;
+
+                const geo = new THREE.TorusGeometry(radius, 0.032, 12, 44);
+                geo.rotateY(Math.PI / 2);
+                const mat = new THREE.MeshBasicMaterial({
+                    color: 0xef4444, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false
+                });
+                const ring = new THREE.Mesh(geo, mat);
+                ring.position.x = xPos;
+                ring.userData = { baseX: xPos, normX: normX };
+                scene.add(ring);
+                acousticWaveRings.push(ring);
+            }
+        }
+
+        function buildFlowParticles() {
+            const geo = new THREE.BufferGeometry();
+            particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+            particleColors = new Float32Array(PARTICLE_COUNT * 3);
+            particleMeta = [];
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const isFuel = i > PARTICLE_COUNT * 0.82;
+                particleMeta.push({
+                    x: isFuel ? -1.4 + Math.random() * 2.5 : -6.6 + Math.random() * 11.5,
+                    angle: Math.random() * Math.PI * 2,
+                    rNorm: Math.random(),
+                    isFuel: isFuel,
+                    speedFactor: 0.85 + Math.random() * 0.3
+                });
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 0.075, vertexColors: true, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false
+            });
+            particleSystem = new THREE.Points(geo, mat);
+            scene.add(particleSystem);
+        }
+
+        // =========================================================================
+        // 5. RAYCASTING & 3D PROJECTED COMPONENT LABELS (1–7)
+        // =========================================================================
+        function setupRaycasting() {
+            const raycaster = new THREE.Raycaster();
+            const pointer = new THREE.Vector2();
+            let downPos = { x: 0, y: 0 };
+
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', (e) => {
+                downPos = { x: e.clientX, y: e.clientY };
+            });
+
+            dom.addEventListener('pointerup', (e) => {
+                // Only trigger selection if user clicked (not orbited/dragged)
+                const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+                if (dist > 5) return;
+
+                const rect = dom.getBoundingClientRect();
+                pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+                raycaster.setFromCamera(pointer, camera);
+                const hits = raycaster.intersectObjects(raycastMeshes, false);
+                if (hits.length > 0) {
+                    const hitKey = hits[0].object.userData.partKey;
+                    if (hitKey) {
+                        selectComponent(hitKey, true);
+                    }
+                }
+            });
+        }
+
+        function create3DProjectedLabels() {
+            const overlay = document.getElementById('labels-overlay');
+            overlay.innerHTML = '';
+
+            COMPONENTS.forEach((comp) => {
+                const badge = document.createElement('div');
+                badge.id = `label-3d-${comp.key}`;
+                badge.className = 'part-label-3d flex items-center gap-1.5 px-2 py-1 rounded-full bg-slate-900/90 border border-slate-700 shadow-lg backdrop-blur-sm';
+                badge.innerHTML = `
+                    <span class="w-5 h-5 rounded-full flex items-center justify-center font-extrabold text-[11px] text-slate-950 shrink-0" style="background-color: ${comp.color};">
+                        ${comp.id}
+                    </span>
+                    <span class="text-[11px] font-semibold text-slate-100 whitespace-nowrap pr-1">${comp.shortName.replace(/^\d+\.\s*/, '')}</span>
+                `;
+                badge.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectComponent(comp.key, true);
+                });
+                overlay.appendChild(badge);
+            });
+        }
+
+        function update3DProjectedLabels() {
+            const overlay = document.getElementById('labels-overlay');
+            if (!simState.showLabels) {
+                overlay.style.display = 'none';
+                return;
+            }
+            overlay.style.display = 'block';
+
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            const explodeFactor = simState.explodePct / 100;
+
+            COMPONENTS.forEach((comp) => {
+                const el = document.getElementById(`label-3d-${comp.key}`);
+                if (!el) return;
+
+                if (comp.key === 'casing' && simState.casingMode === 'hidden') {
+                    el.style.display = 'none';
+                    return;
+                }
+
+                const worldPos = comp.labelAnchor.clone().addScaledVector(comp.explodeOffset, explodeFactor);
+                worldPos.project(camera);
+
+                if (worldPos.z > 1) {
+                    el.style.display = 'none';
+                    return;
+                }
+
+                el.style.display = 'flex';
+                const screenX = (worldPos.x * 0.5 + 0.5) * w;
+                const screenY = (-worldPos.y * 0.5 + 0.5) * h;
+                el.style.left = `${screenX}px`;
+                el.style.top = `${screenY}px`;
+
+                // Highlight active label
+                if (simState.selectedPartKey === comp.key) {
+                    el.style.borderColor = comp.color;
+                    el.style.boxShadow = `0 0 12px ${comp.color}66`;
+                } else {
+                    el.style.borderColor = '#334155';
+                    el.style.boxShadow = '0 4px 10px rgba(0,0,0,0.4)';
+                }
+            });
+        }
+
+        // =========================================================================
+        // 6. REAL-TIME ANIMATION & THERMOACOUSTIC VISUAL DYNAMICS
+        // =========================================================================
+        function updateSimulationFrame(dt, elapsed) {
+            const loadFactor = simState.loadPct / 85;
+            const mode = simState.activeMode;
+
+            // Mode-specific acoustic oscillation parameters
+            let oscFreq = 12;
+            let oscAmp = 0.04;
+            let flashbackShift = 0;
+
+            if (mode === 'rumble') {
+                oscFreq = 9.5;      // Slow low-frequency rumble
+                oscAmp = 0.72;
+            } else if (mode === 'screech') {
+                oscFreq = 38.0;     // Rapid high-frequency screech
+                oscAmp = 0.85;
+                flashbackShift = -0.45; // Flame shifts upstream toward fuel nozzle
+            } else if (mode === 'fatigue') {
+                oscFreq = 24.0;     // Severe resonant oscillation hitting NGV & turbine
+                oscAmp = 1.0;
+            }
+
+            const effectiveAmp = oscAmp * (0.7 + 0.3 * loadFactor);
+            const pWave = Math.sin(elapsed * oscFreq);
+            const qWave = mode === 'normal'
+                ? Math.sin(elapsed * oscFreq - 2.2) // Out-of-phase (damped)
+                : Math.sin(elapsed * oscFreq - 0.35); // In-phase (Rayleigh amplification!)
+
+            // 1. Rotate Compressor & Turbine Shaft
+            const rotSpeed = 0.28 * loadFactor;
+            compressorRotor.rotation.x += rotSpeed * dt * 60;
+            turbineRotor.rotation.x += rotSpeed * dt * 60;
+            mainShaft.rotation.x += rotSpeed * dt * 60;
+
+            // 2. Apply Exploded View Offsets + Structural Vibration
+            const explodeFrac = simState.explodePct / 100;
+            COMPONENTS.forEach((comp) => {
+                const grp = partGroups[comp.key];
+                const base = partBasePos[comp.key];
+                grp.position.copy(base).addScaledVector(comp.explodeOffset, explodeFrac);
+            });
+
+            // Structural vibration during thermoacoustic instability modes
+            if (mode === 'rumble') {
+                partGroups.liner.position.x += pWave * 0.045;
+                partGroups.liner.position.y += Math.cos(elapsed * oscFreq) * 0.025;
+            } else if (mode === 'screech') {
+                partGroups.nozzle.position.x += Math.sin(elapsed * 65) * 0.035;
+                partGroups.nozzle.position.y += Math.cos(elapsed * 65) * 0.025;
+                nozzleTips.forEach(tip => {
+                    tip.material.emissive.setHex(0xef4444);
+                    tip.material.emissiveIntensity = 0.5 + 0.4 * Math.abs(pWave);
+                });
+            } else if (mode === 'fatigue') {
+                partGroups.ngv.position.y += Math.sin(elapsed * oscFreq * 1.4) * 0.045;
+                partGroups.turbine.position.y += Math.cos(elapsed * oscFreq * 1.4) * 0.032;
+                partMaterials.ngv.emissive.setHex(0xef4444);
+                partMaterials.ngv.emissiveIntensity = 0.55 + 0.45 * Math.abs(pWave);
+                partMaterials.turbine.emissive.setHex(0xef4444);
+                partMaterials.turbine.emissiveIntensity = 0.45 + 0.35 * Math.abs(pWave);
+            }
+
+            // Restore normal emissives when not in respective fault mode
+            if (mode !== 'screech') {
+                nozzleTips.forEach(tip => {
+                    tip.material.emissive.setHex(0x15803d);
+                    tip.material.emissiveIntensity = 0.25;
+                });
+            }
+            if (mode !== 'fatigue') {
+                partMaterials.ngv.emissive.setHex(0x6b21a8);
+                partMaterials.ngv.emissiveIntensity = 0.25;
+                partMaterials.turbine.emissive.setHex(0x9d174d);
+                partMaterials.turbine.emissiveIntensity = 0.2;
+            }
+
+            // 3. Pulsating Reaction Flame Zone q'(t)
+            const pulseScaleX = 1.0 + qWave * (0.04 + effectiveAmp * 0.24);
+            const pulseScaleR = 1.0 + qWave * (0.03 + effectiveAmp * 0.16);
+            flameCoreMesh.position.x = -0.15 + flashbackShift;
+            flameCoreMesh.scale.set(pulseScaleX, pulseScaleR, pulseScaleR);
+            flameOuterMesh.position.x = 0.05 + flashbackShift * 0.85;
+            flameOuterMesh.scale.set(pulseScaleX * 1.02, pulseScaleR * 1.03, pulseScaleR * 1.03);
+
+            if (mode === 'screech') {
+                flameCoreMesh.material.color.setHex(0xc084fc); // H2 violet-blue flame
+            } else {
+                flameCoreMesh.material.color.setHex(0x38bdf8); // Premixed blue-cyan core
+            }
+
+            const flameLight = scene.getObjectByName('flameLight');
+            if (flameLight) {
+                flameLight.intensity = 2.6 + loadFactor * 1.0 + qWave * effectiveAmp * 2.5;
+            }
+
+            // 4. Standing Acoustic Pressure Waves p'(x,t) (+p' Red Compression / -p' Blue Rarefaction)
+            acousticWaveRings.forEach((ring, i) => {
+                if (mode === 'normal' && explodeFrac === 0) {
+                    // Subtle faint waves in normal operation
+                    ring.visible = true;
+                    const pLocal = Math.cos(ring.userData.normX * Math.PI * 1.5) * Math.sin(elapsed * 10);
+                    ring.material.color.setHex(pLocal >= 0 ? 0xef4444 : 0x38bdf8);
+                    ring.material.opacity = 0.06 + Math.abs(pLocal) * 0.08;
+                    ring.position.x = ring.userData.baseX;
+                } else {
+                    ring.visible = true;
+                    const kWave = mode === 'screech' ? Math.PI * 3.0 : Math.PI * 1.5;
+                    const pLocal = Math.cos(ring.userData.normX * kWave) * Math.sin(elapsed * oscFreq);
+                    const uDisp = Math.sin(ring.userData.normX * kWave) * Math.cos(elapsed * oscFreq) * (0.04 + effectiveAmp * 0.14);
+
+                    ring.position.x = ring.userData.baseX + uDisp;
+                    const rScale = 1.0 + pLocal * (0.03 + effectiveAmp * 0.12);
+                    ring.scale.set(1, rScale, rScale);
+
+                    if (pLocal >= 0) {
+                        ring.material.color.setHex(0xef4444); // +p' Compression (Red)
+                    } else {
+                        ring.material.color.setHex(0x38bdf8); // -p' Rarefaction (Blue)
+                    }
+                    ring.material.opacity = 0.10 + Math.abs(pLocal) * (0.15 + effectiveAmp * 0.55);
+                }
+            });
+
+            // 5. Animate Explicit 3D Flow Arrows
+            const arrowSpeed = 1.4 * loadFactor;
+            flowArrowGroups.air.forEach(arr => {
+                const shift = ((elapsed * arrowSpeed + arr.userData.phase) % 1.0) * 0.35;
+                arr.position.x = arr.userData.baseX + Math.cos(arr.userData.rotZ) * shift;
+                arr.position.y = arr.userData.baseY + Math.sin(arr.userData.rotZ) * shift;
+            });
+            flowArrowGroups.fuel.forEach(arr => {
+                const shift = ((elapsed * arrowSpeed * 1.2 + arr.userData.phase) % 1.0) * 0.28;
+                arr.position.x = arr.userData.baseX + shift;
+            });
+            flowArrowGroups.hotGas.forEach(arr => {
+                const shift = ((elapsed * arrowSpeed * 1.4 + arr.userData.phase) % 1.0) * 0.42;
+                arr.position.x = arr.userData.baseX + shift;
+            });
+
+            // 6. Animate Fluid Particles
+            const baseFlow = 4.2 * loadFactor;
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = particleMeta[i];
+                const acousticPulse = Math.cos(elapsed * oscFreq - p.x * 1.4) * effectiveAmp * 2.4;
+
+                if (p.isFuel) {
+                    p.x += dt * Math.max(0.6, 3.0 * p.speedFactor + acousticPulse);
+                    p.angle += dt * 6.0;
+                    if (p.x > 1.75) {
+                        p.x = -1.4 + flashbackShift - Math.random() * 0.12;
+                    }
+                    const prog = Math.max(0, (p.x + 1.4) / 3.1);
+                    const r = 0.94 + Math.sin(prog * Math.PI) * 0.24 * (p.rNorm - 0.5);
+                    particlePositions[i * 3] = p.x;
+                    particlePositions[i * 3 + 1] = Math.cos(p.angle) * r;
+                    particlePositions[i * 3 + 2] = Math.sin(p.angle) * r;
+
+                    if (p.x < -0.9) {
+                        particleColors[i * 3] = 0.13; particleColors[i * 3 + 1] = 0.85; particleColors[i * 3 + 2] = 0.45;
+                    } else {
+                        particleColors[i * 3] = 1.0; particleColors[i * 3 + 1] = 0.55; particleColors[i * 3 + 2] = 0.15;
+                    }
+                } else {
+                    let spd = baseFlow * p.speedFactor;
+                    if (p.x > -1.8 && p.x < 1.8) {
+                        spd = Math.max(0.5, spd * 0.65 + acousticPulse);
+                    }
+                    p.x += dt * spd;
+                    if (p.x > 4.6) p.x = -6.6;
+
+                    let rIn = 0.45, rOut = 1.60;
+                    if (p.x < -2.2) {
+                        const t = Math.max(0, (p.x + 5.6) / 3.4);
+                        rIn = 0.45 + t * 0.14;
+                        rOut = 1.60 - t * 0.44;
+                        p.angle += dt * 3.2;
+                    } else if (p.x < 2.0) {
+                        rIn = 0.68; rOut = 1.18;
+                        p.angle += dt * 4.2;
+                    } else {
+                        const t = (p.x - 2.0) / 2.6;
+                        rIn = 0.54 - t * 0.1;
+                        rOut = 1.24 + t * 0.45;
+                        p.angle -= dt * 4.2;
+                    }
+                    const r = rIn + p.rNorm * (rOut - rIn);
+                    particlePositions[i * 3] = p.x;
+                    particlePositions[i * 3 + 1] = Math.cos(p.angle) * r;
+                    particlePositions[i * 3 + 2] = Math.sin(p.angle) * r;
+
+                    if (p.x < -1.8) {
+                        particleColors[i * 3] = 0.22; particleColors[i * 3 + 1] = 0.78; particleColors[i * 3 + 2] = 0.98;
+                    } else {
+                        particleColors[i * 3] = 0.98; particleColors[i * 3 + 1] = 0.36; particleColors[i * 3 + 2] = 0.16;
+                    }
+                }
+            }
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+            particleSystem.geometry.attributes.color.needsUpdate = true;
+        }
+
+        // =========================================================================
+        // 7. UI INTERACTIONS, SIDEBAR COLLAPSE, PHENOMENA & COMPONENT CARDS
+        // =========================================================================
+        function toggleSidebar() {
+            simState.sidebarCollapsed = !simState.sidebarCollapsed;
+            const sidebar = document.getElementById('sidebar');
+            const headerExp = document.getElementById('sidebar-header-expanded');
+            const bodyExp = document.getElementById('sidebar-body');
+            const collapsedBar = document.getElementById('sidebar-collapsed-bar');
+
+            if (simState.sidebarCollapsed) {
+                sidebar.classList.remove('w-[380px]');
+                sidebar.classList.add('w-14');
+                headerExp.classList.add('hidden');
+                bodyExp.classList.add('hidden');
+                collapsedBar.classList.remove('hidden');
+                collapsedBar.classList.add('flex');
+            } else {
+                sidebar.classList.remove('w-14');
+                sidebar.classList.add('w-[380px]');
+                headerExp.classList.remove('hidden');
+                bodyExp.classList.remove('hidden');
+                collapsedBar.classList.add('hidden');
+                collapsedBar.classList.remove('flex');
+            }
+
+            // Resize 3D renderer smoothly after transition
+            setTimeout(handleResize, 310);
+        }
+
+        function togglePlayPause() {
+            simState.isPlaying = !simState.isPlaying;
+            const btn = document.getElementById('btn-play-pause');
+            if (simState.isPlaying) {
+                btn.innerHTML = '<span>⏸</span> Pause';
+                btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] transition flex items-center gap-1';
+            } else {
+                btn.innerHTML = '<span>▶</span> Play';
+                btn.className = 'px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold text-[11px] transition flex items-center gap-1';
+            }
+        }
+
+        function cycleCasingVisibility() {
+            const btn = document.getElementById('btn-casing');
+            const casingGroup = partGroups.casing;
+            const casingMat = partMaterials.casing;
+
+            if (simState.casingMode === 'transparent') {
+                simState.casingMode = 'hidden';
+                casingGroup.visible = false;
+                btn.innerHTML = 'Casing Luar: <span class="text-slate-400 font-bold">Sembunyi</span>';
+            } else if (simState.casingMode === 'hidden') {
+                simState.casingMode = 'visible';
+                casingGroup.visible = true;
+                casingMat.opacity = 0.88;
+                btn.innerHTML = 'Casing Luar: <span class="text-amber-400 font-bold">Penuh</span>';
+            } else {
+                simState.casingMode = 'transparent';
+                casingGroup.visible = true;
+                casingMat.opacity = 0.35;
+                btn.innerHTML = 'Casing Luar: <span class="text-sky-400 font-bold">Transparan</span>';
+            }
+        }
+
+        function toggle3DLabels() {
+            simState.showLabels = !simState.showLabels;
+            const btn = document.getElementById('btn-labels');
+            if (simState.showLabels) {
+                btn.innerHTML = 'Label Angka 3D: <span class="text-emerald-400 font-bold">ON</span>';
+            } else {
+                btn.innerHTML = 'Label Angka 3D: <span class="text-slate-400 font-bold">OFF</span>';
+            }
+        }
+
+        function selectPhenomenon(modeKey) {
+            simState.activeMode = modeKey;
+            const data = PHENOMENA[modeKey];
+            if (!data) return;
+
+            // Update mode button styles
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.className = 'mode-btn p-2.5 rounded-lg border border-slate-700 bg-slate-900/70 hover:bg-slate-800 text-left transition';
+            });
+            const activeBtn = document.getElementById(`mode-${modeKey}`);
+            if (activeBtn) {
+                const borderCol = modeKey === 'normal' ? 'border-emerald-500/60 bg-emerald-500/15' :
+                                  modeKey === 'rumble' ? 'border-sky-500/60 bg-sky-500/15' :
+                                  modeKey === 'screech' ? 'border-amber-500/60 bg-amber-500/15' :
+                                                          'border-rose-500/60 bg-rose-500/15';
+                activeBtn.className = `mode-btn p-2.5 rounded-lg border ${borderCol} text-left transition`;
+            }
+
+            // Update live indicators & plain-language status box
+            const indMix = document.getElementById('ind-mix');
+            indMix.textContent = data.mixText;
+            indMix.className = data.mixClass;
+
+            const indFlame = document.getElementById('ind-flame');
+            indFlame.textContent = data.flameText;
+            indFlame.className = data.flameClass;
+
+            const indVib = document.getElementById('ind-vib');
+            indVib.textContent = data.vibText;
+            indVib.className = data.vibClass;
+
+            const statusBox = document.getElementById('live-status-box');
+            statusBox.className = data.statusBoxClass;
+            statusBox.innerHTML = `<strong class="${data.statusTitleClass}">Apa yang sedang terjadi:</strong>${data.statusText}`;
+
+            // Update educational breakdown card
+            document.getElementById('phenom-what').textContent = data.what;
+            document.getElementById('phenom-why').textContent = data.why;
+            document.getElementById('phenom-signs').textContent = data.signs;
+
+            // Automatically focus camera on relevant zone for the phenomenon
+            if (modeKey === 'fatigue') {
+                selectComponent('ngv', true);
+            } else if (modeKey === 'screech') {
+                selectComponent('nozzle', true);
+            } else {
+                selectComponent('liner', true);
+            }
+        }
+
+        function renderComponentList() {
+            const listEl = document.getElementById('component-list');
+            const collapsedEl = document.getElementById('collapsed-badges');
+            listEl.innerHTML = '';
+            collapsedEl.innerHTML = '';
+
+            COMPONENTS.forEach((comp) => {
+                // Expanded sidebar button
+                const btn = document.createElement('button');
+                btn.id = `comp-btn-${comp.key}`;
+                btn.className = 'w-full flex items-center gap-2.5 p-2 rounded-lg border border-slate-800 bg-slate-900/75 hover:bg-slate-800 text-left transition';
+                btn.innerHTML = `
+                    <span class="w-5 h-5 rounded-full flex items-center justify-center font-extrabold text-[11px] text-slate-950 shrink-0" style="background-color: ${comp.color};">
+                        ${comp.id}
+                    </span>
+                    <span class="text-[11px] font-semibold text-slate-200 truncate">${comp.name}</span>
+                `;
+                btn.addEventListener('click', () => selectComponent(comp.key, true));
+                listEl.appendChild(btn);
+
+                // Collapsed slim sidebar quick badge
+                const miniBadge = document.createElement('button');
+                miniBadge.title = comp.name;
+                miniBadge.className = 'w-7 h-7 rounded-full flex items-center justify-center font-extrabold text-xs text-slate-950 shadow hover:scale-110 transition';
+                miniBadge.style.backgroundColor = comp.color;
+                miniBadge.textContent = comp.id;
+                miniBadge.addEventListener('click', () => {
+                    toggleSidebar();
+                    selectComponent(comp.key, true);
+                });
+                collapsedEl.appendChild(miniBadge);
+            });
+        }
+
+        function selectComponent(key, focusCamera = false) {
+            const comp = COMPONENTS.find(c => c.key === key);
+            if (!comp) return;
+            simState.selectedPartKey = key;
+
+            // Highlight list button
+            COMPONENTS.forEach(c => {
+                const btn = document.getElementById(`comp-btn-${c.key}`);
+                if (!btn) return;
+                if (c.key === key) {
+                    btn.style.borderColor = c.color;
+                    btn.classList.add('bg-slate-800');
+                } else {
+                    btn.style.borderColor = '#1e293b';
+                    btn.classList.remove('bg-slate-800');
+                }
+            });
+
+            // Populate Component Learning Card
+            const badge = document.getElementById('comp-badge');
+            badge.textContent = comp.id;
+            badge.style.backgroundColor = comp.color;
+            document.getElementById('comp-title').textContent = comp.name;
+            document.getElementById('comp-role').textContent = comp.role;
+            document.getElementById('comp-work').textContent = comp.work;
+            document.getElementById('comp-mat').textContent = comp.material;
+            document.getElementById('comp-fault').textContent = comp.fault;
+
+            // Smooth camera zoom toward selected part
+            if (focusCamera) {
+                const explodeFrac = simState.explodePct / 100;
+                const offset = comp.explodeOffset.clone().multiplyScalar(explodeFrac);
+                targetCamPos.copy(comp.cameraPos).add(offset);
+                targetLookAt.copy(comp.lookAt).add(offset);
+                isCameraMoving = true;
+            }
+        }
+
+        function focusWholeEngine() {
+            targetCamPos.set(0.2, 2.2, 8.6);
+            targetLookAt.set(-0.2, 0.0, 0.0);
+            isCameraMoving = true;
+        }
+
+        function resetAllView() {
+            simState.loadPct = 85;
+            simState.explodePct = 0;
+            simState.casingMode = 'transparent';
+            partGroups.casing.visible = true;
+            partMaterials.casing.opacity = 0.35;
+            document.getElementById('btn-casing').innerHTML = 'Casing Luar: <span class="text-sky-400 font-bold">Transparan</span>';
+
+            document.getElementById('slider-load').value = 85;
+            document.getElementById('val-load').textContent = '85 %';
+            document.getElementById('slider-explode').value = 0;
+            document.getElementById('val-explode').textContent = '0 %';
+
+            selectPhenomenon('normal');
+            focusWholeEngine();
+        }
+
+        function bindUIEvents() {
+            document.getElementById('slider-load').addEventListener('input', (e) => {
+                simState.loadPct = parseInt(e.target.value, 10);
+                document.getElementById('val-load').textContent = `${simState.loadPct} %`;
+            });
+
+            document.getElementById('slider-explode').addEventListener('input', (e) => {
+                simState.explodePct = parseInt(e.target.value, 10);
+                document.getElementById('val-explode').textContent = `${simState.explodePct} %`;
+            });
+        }
+
+        function handleResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container || !renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // =========================================================================
+        // 8. MAIN ANIMATION LOOP
+        // =========================================================================
+        let lastTime = performance.now();
+        let simElapsed = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const now = performance.now();
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (simState.isPlaying) {
+                simElapsed += dt;
+                updateSimulationFrame(dt, simElapsed);
+            } else {
+                // Still update exploded view positions even while paused
+                const explodeFrac = simState.explodePct / 100;
+                COMPONENTS.forEach((comp) => {
+                    partGroups[comp.key].position.copy(partBasePos[comp.key]).addScaledVector(comp.explodeOffset, explodeFrac);
+                });
+            }
+
+            if (isCameraMoving) {
+                camera.position.lerp(targetCamPos, 0.07);
+                controls.target.lerp(targetLookAt, 0.07);
+                if (camera.position.distanceTo(targetCamPos) < 0.04) {
+                    isCameraMoving = false;
+                }
+            }
+
+            controls.update();
+            update3DProjectedLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init3DScene();
+            renderComponentList();
+            create3DProjectedLabels();
+            bindUIEvents();
+            selectComponent('liner', false);
+            selectPhenomenon('normal');
+            animate();
+        };
+    </script>
+</body>
+</html>
