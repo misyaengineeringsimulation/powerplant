@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boiler Electrostatic Precipitator (ESP) — 3D Working-Principle Simulation</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --panel-bg: #1e293b;
+      --panel-border: #334155;
+      --card-bg: #0f172a;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --ok: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+    }
+
+    /* LEFT DOCKED LEARNING PANEL (Never overlaps 3D canvas) */
+    #left-panel {
+      width: 390px;
+      min-width: 390px;
+      height: 100vh;
+      background: var(--panel-bg);
+      border-right: 1px solid var(--panel-border);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.25s ease, min-width 0.25s ease;
+      z-index: 10;
+    }
+
+    #left-panel.minimized {
+      width: 48px;
+      min-width: 48px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: #0b1120;
+      border-bottom: 1px solid var(--panel-border);
+      min-height: 52px;
+    }
+
+    #left-panel.minimized .panel-header {
+      justify-content: center;
+      padding: 12px 6px;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    #left-panel.minimized .panel-title,
+    #left-panel.minimized .panel-body {
+      display: none;
+    }
+
+    #toggle-panel-btn {
+      background: #1e293b;
+      color: var(--text-main);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    #toggle-panel-btn:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent);
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    .panel-body::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 3px;
+    }
+
+    .section-box {
+      background: var(--card-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    select {
+      width: 100%;
+      background: #1e293b;
+      color: var(--text-main);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    button.ctrl-btn {
+      background: #1e293b;
+      color: var(--text-main);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    button.ctrl-btn:hover {
+      border-color: var(--accent);
+      background: #26354d;
+    }
+
+    button.ctrl-btn.active {
+      background: var(--accent-hover);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Live Phenomenon Readouts */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .metric-pill {
+      background: #1e293b;
+      border-radius: 6px;
+      padding: 7px 9px;
+      border-left: 3px solid var(--accent);
+    }
+
+    .metric-pill .m-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .metric-pill .m-val {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .live-narration {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      background: #172033;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #2a3954;
+    }
+
+    /* Sub-component list */
+    .part-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .part-btn {
+      text-align: left;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+
+    .part-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .part-btn.selected {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Learning Card */
+    .learning-card h4 {
+      font-size: 13.5px;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .learning-card p {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      margin-bottom: 7px;
+    }
+
+    .learning-card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .tag-label {
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    /* RIGHT 3D VIEWPORT */
+    #canvas-container {
+      flex: 1;
+      height: 100vh;
+      position: relative;
+      background: radial-gradient(circle at center, #162238 0%, #090d16 100%);
+      overflow: hidden;
+    }
+
+    #viewport-hint {
+      position: absolute;
+      bottom: 12px;
+      right: 14px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid #334155;
+      color: #94a3b8;
+      font-size: 11.5px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    #legend-bar {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      display: flex;
+      gap: 14px;
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #e2e8f0;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+  </style>
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+  <!-- LEFT-DOCKED MINIMIZABLE LEARNING PANEL -->
+  <aside id="left-panel">
+    <div class="panel-header">
+      <span class="panel-title">⚡ Boiler ESP — 3D Learning Lab</span>
+      <button id="toggle-panel-btn" title="Minimize / Expand Panel">−</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- 1. Phenomenon & Playback Controls -->
+      <div class="section-box">
+        <div class="section-title">
+          <span>1. Working Mode & Phenomenon</span>
+          <span id="status-badge" style="color: var(--ok);">● NORMAL</span>
+        </div>
+
+        <div class="control-row">
+          <label class="control-label"><span>Operating / Fault Scenario</span></label>
+          <select id="scenario-select">
+            <option value="normal">Normal: Corona Charging &amp; Collection</option>
+            <option value="back_corona">Fault 1: Back Corona (High-Resistivity Ash)</option>
+            <option value="rapping_fail">Fault 2: Rapping Failure (Thick Ash Cake)</option>
+            <option value="wire_break">Fault 3: Broken Discharge Wire / Sparking</option>
+            <option value="gas_maldist">Fault 4: Plugged Diffuser (Gas Jet Bypass)</option>
+          </select>
+        </div>
+
+        <div class="btn-grid" style="margin-bottom: 10px;">
+          <button id="play-pause-btn" class="ctrl-btn active">⏸ Pause Sim</button>
+          <button id="rap-now-btn" class="ctrl-btn">🔨 Trigger Rap Now</button>
+        </div>
+
+        <div class="control-row">
+          <label class="control-label">
+            <span>High Voltage Input (Corona Power)</span>
+            <span id="hv-val">55 kV</span>
+          </label>
+          <input type="range" id="hv-slider" min="0" max="75" value="55" />
+        </div>
+
+        <div class="control-row">
+          <label class="control-label">
+            <span>Boiler Flue Gas Flow Speed</span>
+            <span id="flow-val">1.0 m/s</span>
+          </label>
+          <input type="range" id="flow-slider" min="0.3" max="2.2" step="0.1" value="1.0" />
+        </div>
+      </div>
+
+      <!-- 2. Live Phenomenon Indicators -->
+      <div class="section-box">
+        <div class="section-title"><span>2. Live Physical &amp; Electrical State</span></div>
+        <div class="metrics-grid">
+          <div class="metric-pill" id="pill-eff">
+            <div class="m-label">Ash Capture Eff.</div>
+            <div class="m-val" id="metric-eff">99.4%</div>
+          </div>
+          <div class="metric-pill" id="pill-corona">
+            <div class="m-label">Corona Current</div>
+            <div class="m-val" id="metric-current">420 mA</div>
+          </div>
+        </div>
+        <div class="live-narration" id="phenomenon-text">
+          <strong>What's happening:</strong> High negative voltage (-55 kV) on the discharge wires creates a blue corona ion cloud. Incoming grey fly ash picks up negative charges (glowing cyan) and migrates sideways onto the grounded steel plates.
+        </div>
+      </div>
+
+      <!-- 3. Disassembly ("Bongkar Pasang") & View -->
+      <div class="section-box">
+        <div class="section-title"><span>3. Disassembly &amp; Casing View</span></div>
+        <div class="control-row">
+          <label class="control-label">
+            <span>Explode Assembly ("Bongkar Pasang")</span>
+            <span id="explode-val">0%</span>
+          </label>
+          <input type="range" id="explode-slider" min="0" max="100" value="0" />
+        </div>
+        <div class="btn-grid-3" style="margin-top: 8px;">
+          <button id="casing-btn" class="ctrl-btn active">Casing: X-Ray</button>
+          <button id="field-btn" class="ctrl-btn active">E-Field: On</button>
+          <button id="reset-btn" class="ctrl-btn">Reset View</button>
+        </div>
+      </div>
+
+      <!-- 4. Sub-Components & Learning Card -->
+      <div class="section-box">
+        <div class="section-title"><span>4. Sub-Components (Click to Inspect)</span></div>
+        <div class="part-list" id="part-list"></div>
+      </div>
+
+      <div class="section-box learning-card" id="learning-card">
+        <div class="section-title"><span>Component Learning Card</span></div>
+        <h4 id="card-title">Discharge Electrodes (Emitting Wires)</h4>
+        <p><span class="tag-label">Role:</span> <span id="card-role"></span></p>
+        <p><span class="tag-label">Working Principle:</span> <span id="card-principle"></span></p>
+        <p><span class="tag-label">Material &amp; Specs:</span> <span id="card-specs"></span></p>
+        <p><span class="tag-label">If It Fails:</span> <span id="card-fail"></span></p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT 3D CANVAS AREA -->
+  <main id="canvas-container">
+    <div id="legend-bar">
+      <div class="legend-item"><span class="dot" style="background:#94a3b8;"></span>Uncharged Fly Ash</div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>Negatively Charged Ash (-e)</div>
+      <div class="legend-item"><span class="dot" style="background:#6366f1;"></span>Corona Ion Zone</div>
+      <div class="legend-item"><span class="dot" style="background:#f97316;"></span>Spark / Back Corona</div>
+    </div>
+    <div id="viewport-hint">Left-Drag: Orbit • Right-Drag: Pan • Scroll: Zoom • Click Part: Inspect</div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. EDUCATIONAL DATA: SUB-COMPONENTS & FAULT SCENARIOS
+    // =========================================================================
+    const COMPONENTS_DATA = [
+      {
+        id: 'discharge',
+        name: 'Discharge Electrodes (HV Wires)',
+        color: '#f59e0b',
+        focusPos: { x: 0, y: 1.5, z: 7.5 },
+        target: { x: 0, y: 0.8, z: 0 },
+        role: 'Creates the high-voltage electric field and negative ion cloud needed to electrically charge passing fly ash particles.',
+        principle: 'Connected to -40 to -70 kV DC. Because the wire diameter is very thin (or has sharp spikes), electric field lines concentrate intensely at the surface, ionizing gas molecules (corona discharge) without arcing across the gap.',
+        specs: 'High-tensile stainless steel or alloy 20 rigid masts/wires, spaced 200–400 mm from collecting plates.',
+        fail: 'If a wire snaps due to fatigue or spark erosion, it swings toward the grounded plate, causing a dead short-circuit that trips the entire transformer-rectifier field.'
+      },
+      {
+        id: 'plates',
+        name: 'Grounded Collecting Plates',
+        color: '#38bdf8',
+        focusPos: { x: 4.5, y: 1.8, z: 7.5 },
+        target: { x: 0, y: 0.7, z: 0 },
+        role: 'Acts as the grounded (0 V) target surface where negatively charged fly ash particles migrate, stick, and accumulate.',
+        principle: 'Electrostatic Coulomb force pulls negatively charged ash sideways out of the flue gas stream. Once touching the grounded plate, particles slowly bleed off charge while cohesive forces hold them together as a dust cake until rapped.',
+        specs: 'Roll-formed mild or Corten steel curtains with stiffening baffles (to shield dust from gas flow), electrically bonded to earth ground.',
+        fail: 'Warped plates narrow the air gap and trigger premature sparking; overly insulating ash layers cause "back corona" repulsion.'
+      },
+      {
+        id: 'tr_set',
+        name: 'Transformer-Rectifier (T/R) & Insulators',
+        color: '#a855f7',
+        focusPos: { x: 3.5, y: 5.5, z: 6.5 },
+        target: { x: 0, y: 3.5, z: 0 },
+        role: 'Converts standard plant AC power into high-voltage negative DC and feeds it safely through the grounded roof into the discharge frame.',
+        principle: 'A step-up transformer boosts 480 V AC to ~55,000 V AC, and high-voltage silicon bridge rectifiers convert it to pulsating negative DC. Ceramic/quartz support insulators hold the energized frame while preventing current leakage to the steel roof.',
+        specs: 'Mineral-oil or dry-type T/R unit (40–75 kV DC, 200–1200 mA); heated alumina/quartz post insulators.',
+        fail: 'Moisture or dust buildup on insulators causes tracking/flashover; T/R controller failure drops voltage to zero, letting raw smoke exit the chimney.'
+      },
+      {
+        id: 'rapper',
+        name: 'Rapping Hammers & Anvil Shaft',
+        color: '#10b981',
+        focusPos: { x: -4.2, y: 2.8, z: 6.5 },
+        target: { x: -1.8, y: 2.2, z: 0 },
+        role: 'Periodically delivers sharp mechanical impacts to shake collected fly ash off the plates and wires into the hoppers below.',
+        principle: 'A slow geared motor rotates a camshaft lifting tumbling hammers. When each hammer drops onto an anvil beam, a shockwave travels through the plates, shearing the ash cake free in large agglomerated sheets so it falls cleanly instead of re-entering the gas.',
+        specs: 'Hardened alloy steel tumbling hammers on a horizontal shaft, timed every 1–10 minutes depending on ash load.',
+        fail: 'If hammers jam or wear out, thick ash insulates the plates, choking corona current and eventually sloughing off into the gas stream.'
+      },
+      {
+        id: 'diffuser',
+        name: 'Inlet Gas Distribution Diffuser',
+        color: '#ec4899',
+        focusPos: { x: -7.5, y: 1.5, z: 5.5 },
+        target: { x: -4.6, y: 0.8, z: 0 },
+        role: 'Slows down incoming boiler flue gas and spreads it uniformly across all plate passages.',
+        principle: 'High-speed ductwork gas enters the wider ESP inlet nozzle and passes through perforated steel plates. Uniform velocity (~1 m/s) ensures every ash particle has enough residence time inside the electric field to get charged and captured.',
+        specs: 'Perforated carbon steel screens with 40–50% open area ratio, often equipped with their own mini-rappers.',
+        fail: 'Plugged holes create high-velocity gas jets that blast ash straight through the ESP before electrostatic forces can pull it to the plates.'
+      },
+      {
+        id: 'hopper',
+        name: 'Bottom Ash Hoppers',
+        color: '#64748b',
+        focusPos: { x: 0, y: -3.2, z: 8.5 },
+        target: { x: 0, y: -2.4, z: 0 },
+        role: 'Collects dislodged fly ash at the bottom of the ESP and prevents flue gas from sneaking underneath the collecting plates.',
+        principle: 'Steeply angled pyramid walls funnel ash by gravity to a bottom rotary airlock valve. Electric hopper heaters keep the metal above acid/water dew point so ash stays dry and powdery rather than turning into cement-like clumps.',
+        specs: 'Carbon steel pyramid hoppers (>55° valley angle) with external strip heaters and anti-sneakage baffle plates.',
+        fail: 'Overfilled hoppers can short out the bottom of the high-voltage discharge frame or bridge/clog the discharge valve.'
+      },
+      {
+        id: 'casing',
+        name: 'Outer Steel Casing & Duct Nozzles',
+        color: '#475569',
+        focusPos: { x: 7.5, y: 3.0, z: 9.5 },
+        target: { x: 0, y: 0.5, z: 0 },
+        role: 'Provides a gas-tight, thermally insulated structural housing that channels hot boiler flue gas from inlet to outlet.',
+        principle: 'Maintains slight negative pressure (from the downstream ID fan) and keeps flue gas hot (130–180°C) using external mineral-wool cladding so sulfuric acid vapor does not condense and corrode internal steelwork.',
+        specs: 'Stiffened carbon steel plate shell with expansion joints and 100 mm thermal insulation.',
+        fail: 'Air in-leakage through corroded casing seams cools the gas locally, causing acid corrosion and sticky ash buildup.'
+      }
+    ];
+
+    const SCENARIOS = {
+      normal: {
+        badge: '● NORMAL',
+        badgeColor: '#10b981',
+        eff: '99.4%',
+        current: '420 mA',
+        narration: '<strong>Normal Operation:</strong> High negative voltage (-55 kV) forms a steady corona ion cloud around the discharge wires. Grey boiler ash enters, gains a negative charge (turns cyan), and migrates cleanly onto the grounded plates. Periodic hammer rapping drops ash into the hoppers.'
+      },
+      back_corona: {
+        badge: '▲ BACK CORONA',
+        badgeColor: '#f59e0b',
+        eff: '76.2%',
+        current: '890 mA (Erratic)',
+        narration: '<strong>Back Corona Phenomenon:</strong> Low-sulfur coal ash has very high electrical resistivity. Charge cannot leak through the dust layer to the plate, building up voltage inside the ash until tiny orange sparks erupt—shooting <em>positive ions</em> backward that neutralize and repel ash out the stack!'
+      },
+      rapping_fail: {
+        badge: '▲ RAPPING FAULT',
+        badgeColor: '#f59e0b',
+        eff: '81.5%',
+        current: '140 mA (Choked)',
+        narration: '<strong>Rapping System Failure:</strong> With rapping hammers stalled, a thick, insulating ash cake builds up on the collecting plates. This narrows the gas passage, weakens the electric field, chokes corona current, and lets gas shear clumps of ash out the outlet.'
+      },
+      wire_break: {
+        badge: '✖ WIRE SHORT / ARC',
+        badgeColor: '#ef4444',
+        eff: '58.0%',
+        current: '0 mA (Field Trip)',
+        narration: '<strong>Broken Discharge Electrode:</strong> A snapped emitting wire swings close to a grounded collecting plate. Violent electrical arcing occurs across the reduced gap, forcing the T/R controller to trip off voltage—leaving uncharged ash to pass straight through.'
+      },
+      gas_maldist: {
+        badge: '▲ GAS JET BYPASS',
+        badgeColor: '#f59e0b',
+        eff: '83.0%',
+        current: '410 mA',
+        narration: '<strong>Plugged Inlet Diffuser (Maldistribution):</strong> Ash buildup blocks the upper/lower diffuser holes, forcing flue gas into a fast central jet. Particles race through the middle passage too quickly for electrostatic attraction to pull them onto the plates.'
+      }
+    };
+
+    // =========================================================================
+    // 2. THREE.JS SCENE SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 120);
+    camera.position.set(8.5, 4.2, 10.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(0, 0.5, 0);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(10, 16, 12);
+    scene.add(dirLight);
+
+    const backLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    backLight.position.set(-10, -5, -10);
+    scene.add(backLight);
+
+    // Subtle reference grid
+    const gridHelper = new THREE.GridHelper(22, 22, 0x334155, 0x1e293b);
+    gridHelper.position.y = -3.7;
+    scene.add(gridHelper);
+
+    // =========================================================================
+    // 3. PROCEDURAL 3D SUB-ASSEMBLIES
+    // =========================================================================
+    const partGroups = {};
+    const clickableMeshes = [];
+
+    function registerPart(partId, mesh) {
+      mesh.userData.partId = partId;
+      clickableMeshes.push(mesh);
+    }
+
+    // --- A. Grounded Collecting Plates (4 parallel channels -> 5 plates) ---
+    const platesGroup = new THREE.Group();
+    scene.add(platesGroup);
+    partGroups.plates = { group: platesGroup, basePos: new THREE.Vector3(0, 0, 0), explodeOffset: new THREE.Vector3(0, 0, 2.6) };
+
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      metalness: 0.65,
+      roughness: 0.3,
+      transparent: true,
+      opacity: 0.82
+    });
+    const baffleMat = new THREE.MeshStandardMaterial({
+      color: 0x0284c7,
+      metalness: 0.7,
+      roughness: 0.25
+    });
+    const ashCakeMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      roughness: 0.95
+    });
+
+    const plateZPositions = [-2.2, -1.1, 0, 1.1, 2.2];
+    const ashCakeMeshes = [];
+
+    plateZPositions.forEach((zPos, idx) => {
+      const pHolder = new THREE.Group();
+      pHolder.position.set(0, 0.7, zPos);
+
+      // Main collecting curtain
+      const plateGeo = new THREE.BoxGeometry(6.8, 3.2, 0.05);
+      const plateMesh = new THREE.Mesh(plateGeo, plateMat);
+      registerPart('plates', plateMesh);
+      pHolder.add(plateMesh);
+
+      // Vertical stiffening baffles (aerodynamic pockets)
+      for (let bx = -3.0; bx <= 3.0; bx += 1.5) {
+        const baf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.22, 0.14), baffleMat);
+        baf.position.set(bx, 0, 0);
+        registerPart('plates', baf);
+        pHolder.add(baf);
+      }
+
+      // Accumulated dust cake layer on inner faces
+      const cakeGeo = new THREE.BoxGeometry(6.6, 3.05, 0.16);
+      const cakeMesh = new THREE.Mesh(cakeGeo, ashCakeMat);
+      cakeMesh.scale.z = 0.25;
+      pHolder.add(cakeMesh);
+      ashCakeMeshes.push(cakeMesh);
+
+      platesGroup.add(pHolder);
+    });
+
+    // --- B. Discharge Electrodes (HV Emitting Wires + Upper HV Frame) ---
+    const dischargeGroup = new THREE.Group();
+    scene.add(dischargeGroup);
+    partGroups.discharge = { group: dischargeGroup, basePos: new THREE.Vector3(0, 0, 0), explodeOffset: new THREE.Vector3(0, 2.2, 0) };
+
+    const hvFrameMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.3 });
+    const wireMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0x3b82f6,
+      emissiveIntensity: 0.7,
+      metalness: 0.8,
+      roughness: 0.2
+    });
+    const coronaGlowMat = new THREE.MeshBasicMaterial({
+      color: 0x6366f1,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false
+    });
+
+    // Upper & Lower HV Mast Frames
+    const upperFrame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.12, 3.6), hvFrameMat);
+    upperFrame.position.set(0, 2.45, 0);
+    registerPart('discharge', upperFrame);
+    dischargeGroup.add(upperFrame);
+
+    const lowerFrame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.08, 3.6), hvFrameMat);
+    lowerFrame.position.set(0, -0.95, 0);
+    registerPart('discharge', lowerFrame);
+    dischargeGroup.add(lowerFrame);
+
+    // 4 gas lanes between the 5 plates: z = -1.65, -0.55, 0.55, 1.65
+    const laneZ = [-1.65, -0.55, 0.55, 1.65];
+    const wireX = [-2.4, -1.2, 0, 1.2, 2.4];
+    const coronaGlowMeshes = [];
+    let brokenWireMesh = null;
+
+    laneZ.forEach((z, lIdx) => {
+      wireX.forEach((x, wIdx) => {
+        const wireGeo = new THREE.CylinderGeometry(0.025, 0.025, 3.35, 8);
+        const wire = new THREE.Mesh(wireGeo, wireMat);
+        wire.position.set(x, 0.75, z);
+        registerPart('discharge', wire);
+        dischargeGroup.add(wire);
+
+        // Save one center wire to animate breakage in Fault 3
+        if (lIdx === 2 && wIdx === 2) {
+          brokenWireMesh = wire;
+        }
+
+        // Corona ionization sheath cylinder
+        const glowGeo = new THREE.CylinderGeometry(0.24, 0.24, 3.15, 12, 1, true);
+        const glow = new THREE.Mesh(glowGeo, coronaGlowMat);
+        glow.position.set(x, 0.75, z);
+        dischargeGroup.add(glow);
+        coronaGlowMeshes.push(glow);
+      });
+    });
+
+    // --- C. Transformer-Rectifier (T/R) Set & Support Insulators ---
+    const trGroup = new THREE.Group();
+    scene.add(trGroup);
+    partGroups.tr_set = { group: trGroup, basePos: new THREE.Vector3(0, 0, 0), explodeOffset: new THREE.Vector3(0, 3.8, 0) };
+
+    const trTankMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, metalness: 0.4, roughness: 0.4 });
+    const insulatorMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.1 });
+
+    // T/R Tank on top roof
+    const trTank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.3), trTankMat);
+    trTank.position.set(0, 4.1, 0);
+    registerPart('tr_set', trTank);
+    trGroup.add(trTank);
+
+    // 4 Ceramic Post Insulators supporting the HV frame
+    const insCoords = [[-2.5, -1.4], [2.5, -1.4], [-2.5, 1.4], [2.5, 1.4]];
+    insCoords.forEach(([ix, iz]) => {
+      const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.1, 12), insulatorMat);
+      ins.position.set(ix, 3.0, iz);
+      registerPart('tr_set', ins);
+      trGroup.add(ins);
+
+      // HV feed rod
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 8), hvFrameMat);
+      rod.position.set(ix, 2.9, iz);
+      registerPart('tr_set', rod);
+      trGroup.add(rod);
+    });
+
+    // --- D. Rapping Hammers & Shaft ---
+    const rapperGroup = new THREE.Group();
+    scene.add(rapperGroup);
+    partGroups.rapper = { group: rapperGroup, basePos: new THREE.Vector3(0, 0, 0), explodeOffset: new THREE.Vector3(0, 0, -2.8) };
+
+    const rapperMat = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.7, roughness: 0.25 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 5.2, 12), rapperMat);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.set(-2.9, 2.35, 0);
+    registerPart('rapper', shaft);
+    rapperGroup.add(shaft);
+
+    // External drive motor
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.65, 14), rapperMat);
+    motor.rotation.x = Math.PI / 2;
+    motor.position.set(-2.9, 2.35, -2.95);
+    registerPart('rapper', motor);
+    rapperGroup.add(motor);
+
+    const hammers = [];
+    plateZPositions.forEach((pz) => {
+      const hammerPivot = new THREE.Group();
+      hammerPivot.position.set(-2.9, 2.35, pz);
+
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), rapperMat);
+      arm.position.set(0, -0.2, 0);
+      registerPart('rapper', arm);
+      hammerPivot.add(arm);
+
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 10), rapperMat);
+      head.rotation.z = Math.PI / 2;
+      head.position.set(0, -0.4, 0);
+      registerPart('rapper', head);
+      hammerPivot.add(head);
+
+      rapperGroup.add(hammerPivot);
+      hammers.push(hammerPivot);
+    });
+
+    // --- E. Inlet Gas Distribution Diffuser ---
+    const diffuserGroup = new THREE.Group();
+    scene.add(diffuserGroup);
+    partGroups.diffuser = { group: diffuserGroup, basePos: new THREE.Vector3(0, 0, 0), explodeOffset: new THREE.Vector3(-2.6, 0, 0) };
+
+    const diffMat = new THREE.MeshStandardMaterial({
+      color: 0xec4899,
+      metalness: 0.5,
+      roughness: 0.4,
+      transparent: true,
+      opacity: 0.65
+    });
+
+    // Perforated screen simulated by grid slats
+    const diffFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.3, 4.9), diffMat);
+    diffFrame.position.set(-4.1, 0.7, 0);
+    registerPart('diffuser', diffFrame);
+    diffuserGroup.add(diffFrame);
+
+    for (let dy = -0.6; dy <= 2.0; dy += 0.52) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 4.85), diffMat);
+      bar.position.set(-4.1, dy, 0);
+      registerPart('diffuser', bar);
+      diffuserGroup.add(bar);
+    }
+
+    // --- F. Bottom Ash Hoppers ---
+    const hopperGroup = new THREE.Group();
+    scene.add(hopperGroup);
+    partGroups.hopper = { group: hopperGroup, basePos: new THREE.Vector3(0, 0, 0), explodeOffset: new THREE.Vector3(0, -2.2, 0) };
+
+    const hopperMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      metalness: 0.5,
+      roughness: 0.5,
+      side: THREE.DoubleSide
+    });
+
+    // Two pyramid hoppers (Front Field & Rear Field)
+    [-1.85, 1.85].forEach((hx) => {
+      const pyrGeo = new THREE.CylinderGeometry(2.55, 0.35, 2.2, 4);
+      pyrGeo.rotateY(Math.PI / 4);
+      const pyr = new THREE.Mesh(pyrGeo, hopperMat);
+      pyr.scale.set(1.0, 1.0, 1.35);
+      pyr.position.set(hx, -2.1, 0);
+      registerPart('hopper', pyr);
+      hopperGroup.add(pyr);
+
+      // Rotary discharge valve at bottom
+      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 12), hopperMat);
+      valve.rotation.x = Math.PI / 2;
+      valve.position.set(hx, -3.35, 0);
+      registerPart('hopper', valve);
+      hopperGroup.add(valve);
+    });
+
+    // --- G. Outer Steel Casing & Inlet/Outlet Duct Nozzles ---
+    const casingGroup = new THREE.Group();
+    scene.add(casingGroup);
+    partGroups.casing = { group: casingGroup, basePos: new THREE.Vector3(0, 0, 0), explodeOffset: new THREE.Vector3(0, 0, 0) };
+
+    const casingMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      metalness: 0.4,
+      roughness: 0.5,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
+    const ductMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      metalness: 0.5,
+      roughness: 0.4,
+      transparent: true,
+      opacity: 0.45
+    });
+
+    // Main ESP Box
+    const mainBox = new THREE.Mesh(new THREE.BoxGeometry(8.6, 4.5, 5.2), casingMat);
+    mainBox.position.set(0, 1.25, 0);
+    registerPart('casing', mainBox);
+    casingGroup.add(mainBox);
+
+    // Wireframe edges for crisp readability
+    const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(8.6, 4.5, 5.2));
+    const boxLines = new THREE.LineSegments(boxEdges, new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.5 }));
+    boxLines.position.set(0, 1.25, 0);
+    casingGroup.add(boxLines);
+
+    // Inlet Nozzle (Left)
+    const inletGeo = new THREE.CylinderGeometry(1.8, 3.2, 2.2, 4);
+    inletGeo.rotateY(Math.PI / 4);
+    inletGeo.rotateZ(-Math.PI / 2);
+    const inletDuct = new THREE.Mesh(inletGeo, ductMat);
+    inletDuct.position.set(-5.4, 0.9, 0);
+    registerPart('casing', inletDuct);
+    casingGroup.add(inletDuct);
+
+    // Outlet Nozzle (Right)
+    const outletGeo = new THREE.CylinderGeometry(3.2, 1.8, 2.2, 4);
+    outletGeo.rotateY(Math.PI / 4);
+    outletGeo.rotateZ(-Math.PI / 2);
+    const outletDuct = new THREE.Mesh(outletGeo, ductMat);
+    outletDuct.position.set(5.4, 0.9, 0);
+    registerPart('casing', outletDuct);
+    casingGroup.add(outletDuct);
+
+    // =========================================================================
+    // 4. PARTICLE SYSTEM: FLY ASH, CHARGING, COLLECTION & SPARKS
+    // =========================================================================
+    const PARTICLE_COUNT = 260;
+    const particles = [];
+    const pGeo = new THREE.SphereGeometry(0.065, 6, 6);
+
+    const matUncharged = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+    const matCharged = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const matRepelled = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const m = new THREE.Mesh(pGeo, matUncharged);
+      scene.add(m);
+      particles.push({
+        mesh: m,
+        state: 'flowing', // 'flowing', 'stuck', 'falling'
+        lane: i % 4,
+        side: i % 2 === 0 ? 1 : -1,
+        charge: 0,
+        stuckTimer: 0
+      });
+      resetParticle(particles[i], true);
+    }
+
+    function resetParticle(p, randomX = false) {
+      p.state = 'flowing';
+      p.charge = 0;
+      p.mesh.material = matUncharged;
+      p.lane = Math.floor(Math.random() * 4);
+      p.side = Math.random() > 0.5 ? 1 : -1;
+
+      const zCenter = laneZ[p.lane];
+      p.mesh.position.set(
+        randomX ? -6.2 + Math.random() * 12 : -6.2 - Math.random() * 1.5,
+        -0.5 + Math.random() * 2.5,
+        zCenter + (Math.random() - 0.5) * 0.7
+      );
+    }
+
+    // Back-corona / Arcing Spark Visuals
+    const sparks = [];
+    const sparkGeo = new THREE.SphereGeometry(0.09, 6, 6);
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    for (let i = 0; i < 18; i++) {
+      const s = new THREE.Mesh(sparkGeo, sparkMat);
+      s.visible = false;
+      scene.add(s);
+      sparks.push({ mesh: s, life: 0 });
+    }
+
+    // =========================================================================
+    // 5. SIMULATION STATE & UI WIRING
+    // =========================================================================
+    let isPlaying = true;
+    let currentScenario = 'normal';
+    let hvKV = 55;
+    let gasFlowSpeed = 1.0;
+    let explodeFactor = 0;
+    let casingMode = 0; // 0: X-Ray, 1: Solid, 2: Hidden
+    let showEField = true;
+    let rapPulse = 0;
+    let rapTimer = 0;
+    let ashCakeThickness = 0.25;
+    let selectedPartId = 'discharge';
+
+    // Build Sub-Component List UI
+    const partListEl = document.getElementById('part-list');
+    COMPONENTS_DATA.forEach((comp) => {
+      const btn = document.createElement('button');
+      btn.className = 'part-btn' + (comp.id === selectedPartId ? ' selected' : '');
+      btn.dataset.id = comp.id;
+      btn.innerHTML = `<span class="swatch" style="background:${comp.color};"></span><span>${comp.name}</span>`;
+      btn.addEventListener('click', () => selectComponent(comp.id, true));
+      partListEl.appendChild(btn);
+    });
+
+    function selectComponent(partId, focusCamera = false) {
+      const data = COMPONENTS_DATA.find((c) => c.id === partId);
+      if (!data) return;
+      selectedPartId = partId;
+
+      // Update list highlight
+      document.querySelectorAll('.part-btn').forEach((b) => {
+        b.classList.toggle('selected', b.dataset.id === partId);
+      });
+
+      // Update Learning Card
+      document.getElementById('card-title').textContent = data.name;
+      document.getElementById('card-role').textContent = data.role;
+      document.getElementById('card-principle').textContent = data.principle;
+      document.getElementById('card-specs').textContent = data.specs;
+      document.getElementById('card-fail').textContent = data.fail;
+
+      // Highlight selected 3D group briefly
+      Object.entries(partGroups).forEach(([id, obj]) => {
+        obj.group.traverse((child) => {
+          if (child.isMesh && child.material && child.material.emissive) {
+            if (id === partId) {
+              child.material.emissive.setHex(0x1d4ed8);
+            } else if (id !== 'discharge') {
+              child.material.emissive.setHex(0x000000);
+            }
+          }
+        });
+      });
+
+      if (focusCamera) {
+        cameraTargetGoal.set(data.target.x, data.target.y, data.target.z);
+        cameraPosGoal.set(data.focusPos.x, data.focusPos.y, data.focusPos.z);
+        isCameraTransitioning = true;
+      }
+    }
+
+    // Initialize first card
+    selectComponent('discharge', false);
+
+    // Camera smooth transition state
+    let isCameraTransitioning = false;
+    const cameraPosGoal = new THREE.Vector3(8.5, 4.2, 10.5);
+    const cameraTargetGoal = new THREE.Vector3(0, 0.5, 0);
+
+    // Raycaster for 3D clicking
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 5) return; // Ignore orbit drags
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.partId) {
+        selectComponent(hits[0].object.userData.partId, true);
+      }
+    });
+
+    // Left Panel Minimize / Expand
+    const leftPanel = document.getElementById('left-panel');
+    const togglePanelBtn = document.getElementById('toggle-panel-btn');
+    togglePanelBtn.addEventListener('click', () => {
+      leftPanel.classList.toggle('minimized');
+      togglePanelBtn.textContent = leftPanel.classList.contains('minimized') ? '+' : '−';
+      setTimeout(onWindowResize, 260);
+    });
+
+    // Controls Listeners
+    document.getElementById('scenario-select').addEventListener('change', (e) => {
+      currentScenario = e.target.value;
+      const sc = SCENARIOS[currentScenario];
+      const badge = document.getElementById('status-badge');
+      badge.textContent = sc.badge;
+      badge.style.color = sc.badgeColor;
+      document.getElementById('metric-eff').textContent = sc.eff;
+      document.getElementById('metric-current').textContent = sc.current;
+      document.getElementById('phenomenon-text').innerHTML = sc.narration;
+
+      if (currentScenario === 'rapping_fail') {
+        ashCakeThickness = 1.6;
+      } else {
+        ashCakeThickness = 0.25;
+      }
+    });
+
+    const playPauseBtn = document.getElementById('play-pause-btn');
+    playPauseBtn.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playPauseBtn.textContent = isPlaying ? '⏸ Pause Sim' : '▶ Play Sim';
+      playPauseBtn.classList.toggle('active', isPlaying);
+    });
+
+    document.getElementById('rap-now-btn').addEventListener('click', () => {
+      triggerRapping();
+    });
+
+    function triggerRapping() {
+      if (currentScenario === 'rapping_fail') return; // Rappers jammed in Fault 2
+      rapPulse = 1.0;
+      ashCakeThickness = Math.max(0.15, ashCakeThickness - 0.35);
+      // Knock stuck particles down into hoppers
+      particles.forEach((p) => {
+        if (p.state === 'stuck') {
+          p.state = 'falling';
+        }
+      });
+    }
+
+    document.getElementById('hv-slider').addEventListener('input', (e) => {
+      hvKV = parseFloat(e.target.value);
+      document.getElementById('hv-val').textContent = `${hvKV} kV`;
+      if (currentScenario === 'normal') {
+        const eff = hvKV < 20 ? (hvKV * 1.5).toFixed(1) : Math.min(99.7, 75 + (hvKV / 75) * 24.7).toFixed(1);
+        const mA = hvKV < 22 ? 0 : Math.round(((hvKV - 22) / 53) * 580);
+        document.getElementById('metric-eff').textContent = `${eff}%`;
+        document.getElementById('metric-current').textContent = `${mA} mA`;
+      }
+    });
+
+    document.getElementById('flow-slider').addEventListener('input', (e) => {
+      gasFlowSpeed = parseFloat(e.target.value);
+      document.getElementById('flow-val').textContent = `${gasFlowSpeed.toFixed(1)} m/s`;
+    });
+
+    document.getElementById('explode-slider').addEventListener('input', (e) => {
+      explodeFactor = parseFloat(e.target.value) / 100;
+      document.getElementById('explode-val').textContent = `${e.target.value}%`;
+    });
+
+    const casingBtn = document.getElementById('casing-btn');
+    casingBtn.addEventListener('click', () => {
+      casingMode = (casingMode + 1) % 3;
+      if (casingMode === 0) {
+        casingBtn.textContent = 'Casing: X-Ray';
+        casingGroup.visible = true;
+        casingMat.opacity = 0.22;
+      } else if (casingMode === 1) {
+        casingBtn.textContent = 'Casing: Solid';
+        casingGroup.visible = true;
+        casingMat.opacity = 0.88;
+      } else {
+        casingBtn.textContent = 'Casing: Hidden';
+        casingGroup.visible = false;
+      }
+    });
+
+    const fieldBtn = document.getElementById('field-btn');
+    fieldBtn.addEventListener('click', () => {
+      showEField = !showEField;
+      fieldBtn.textContent = showEField ? 'E-Field: On' : 'E-Field: Off';
+      fieldBtn.classList.toggle('active', showEField);
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      explodeFactor = 0;
+      document.getElementById('explode-slider').value = 0;
+      document.getElementById('explode-val').textContent = '0%';
+      cameraPosGoal.set(8.5, 4.2, 10.5);
+      cameraTargetGoal.set(0, 0.5, 0);
+      isCameraTransitioning = true;
+    });
+
+    function onWindowResize() {
+      if (!container.clientWidth || !container.clientHeight) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+    window.addEventListener('resize', onWindowResize);
+
+    // =========================================================================
+    // 6. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth Exploded View ("Bongkar Pasang")
+      Object.values(partGroups).forEach((item) => {
+        const targetPos = item.basePos.clone().addScaledVector(item.explodeOffset, explodeFactor);
+        item.group.position.lerp(targetPos, 0.12);
+      });
+
+      // Smooth Camera Focus Transition
+      if (isCameraTransitioning) {
+        camera.position.lerp(cameraPosGoal, 0.08);
+        controls.target.lerp(cameraTargetGoal, 0.08);
+        if (camera.position.distanceTo(cameraPosGoal) < 0.08) {
+          isCameraTransitioning = false;
+        }
+      }
+      controls.update();
+
+      if (isPlaying) {
+        // Periodic automatic rapping every 7 seconds
+        rapTimer += dt;
+        if (rapTimer > 7.0) {
+          rapTimer = 0;
+          triggerRapping();
+        }
+
+        // Animate Rapping Hammers & Plate Vibration
+        if (currentScenario !== 'rapping_fail') {
+          shaft.rotation.y += dt * 1.5;
+          hammers.forEach((h, i) => {
+            h.rotation.z = Math.sin(elapsed * 2 + i * 0.7) * 0.4;
+          });
+        }
+
+        if (rapPulse > 0) {
+          rapPulse = Math.max(0, rapPulse - dt * 2.2);
+          platesGroup.position.x = Math.sin(elapsed * 65) * 0.06 * rapPulse;
+        } else {
+          platesGroup.position.x = 0;
+        }
+
+        // Update Ash Cake buildup on plates
+        const targetCake = currentScenario === 'rapping_fail' ? 1.85 : Math.min(1.1, ashCakeThickness + dt * 0.035);
+        ashCakeThickness = THREE.MathUtils.lerp(ashCakeThickness, targetCake, 0.05);
+        ashCakeMeshes.forEach((cm) => {
+          cm.scale.z = ashCakeThickness;
+        });
+
+        // Update Corona Ion Field & Broken Wire Visuals
+        const effectiveHV = currentScenario === 'wire_break' ? 0 : hvKV;
+        const coronaStrength = effectiveHV > 22 ? (effectiveHV - 22) / 53 : 0;
+
+        coronaGlowMeshes.forEach((g, idx) => {
+          g.visible = showEField && coronaStrength > 0.02;
+          const pulse = 1 + Math.sin(elapsed * 10 + idx) * 0.12;
+          g.scale.set(coronaStrength * pulse, 1, coronaStrength * pulse);
+        });
+
+        // Fault 3: Broken wire swinging toward plate
+        if (brokenWireMesh) {
+          if (currentScenario === 'wire_break') {
+            brokenWireMesh.rotation.x = 0.34 + Math.sin(elapsed * 8) * 0.05;
+            brokenWireMesh.position.y = 1.15;
+          } else {
+            brokenWireMesh.rotation.x = 0;
+            brokenWireMesh.position.y = 0.75;
+          }
+        }
+
+        // Sparks for Back Corona (Fault 1) or Wire Break (Fault 3)
+        sparks.forEach((sp, i) => {
+          if (currentScenario === 'back_corona' || currentScenario === 'wire_break') {
+            sp.life -= dt * 3;
+            if (sp.life <= 0 && Math.random() < 0.15) {
+              sp.life = 1.0;
+              sp.mesh.visible = true;
+              if (currentScenario === 'wire_break') {
+                sp.mesh.position.set(0, 0.1 + (Math.random() - 0.5) * 0.6, 1.08);
+              } else {
+                sp.mesh.position.set(
+                  (Math.random() - 0.5) * 5.8,
+                  -0.4 + Math.random() * 2.2,
+                  plateZPositions[Math.floor(Math.random() * 5)] + (Math.random() > 0.5 ? 0.08 : -0.08)
+                );
+              }
+            }
+            if (sp.life <= 0) sp.mesh.visible = false;
+          } else {
+            sp.mesh.visible = false;
+          }
+        });
+
+        // Update Fly Ash Particles
+        const pCenterZ = [-2.2, -1.1, 0, 1.1, 2.2];
+
+        particles.forEach((p) => {
+          if (p.state === 'flowing') {
+            // Gas velocity (Fault 4 creates high-speed central jet)
+            let vx = gasFlowSpeed * 2.4;
+            if (currentScenario === 'gas_maldist') {
+              const distFromCenter = Math.abs(p.mesh.position.y - 0.7);
+              vx = distFromCenter < 0.6 ? gasFlowSpeed * 5.2 : gasFlowSpeed * 0.7;
+            }
+
+            p.mesh.position.x += vx * dt;
+
+            // Inside ESP electrostatic field (-3.4 < x < 3.4)
+            if (p.mesh.position.x > -3.4 && p.mesh.position.x < 3.4) {
+              // Charging step
+              if (coronaStrength > 0.05 && p.charge < 1) {
+                p.charge = Math.min(1, p.charge + dt * 2.8 * coronaStrength);
+                if (p.charge > 0.45) {
+                  p.mesh.material = matCharged;
+                }
+              }
+
+              // Migration toward nearest collecting plate
+              const leftPlateZ = pCenterZ[p.lane];
+              const rightPlateZ = pCenterZ[p.lane + 1];
+              const targetPlateZ = p.side === 1 ? rightPlateZ : leftPlateZ;
+
+              let driftSpeed = p.charge * coronaStrength * 1.45;
+              if (currentScenario === 'rapping_fail') driftSpeed *= 0.38;
+              if (currentScenario === 'back_corona' && Math.abs(p.mesh.position.z - targetPlateZ) < 0.25) {
+                // Positive ions from back-corona repel dust back into stream!
+                driftSpeed = -1.8;
+                p.mesh.material = matRepelled;
+              }
+
+              const dir = Math.sign(targetPlateZ - p.mesh.position.z);
+              p.mesh.position.z += dir * driftSpeed * dt;
+
+              // Check capture on collecting plate
+              if (Math.abs(p.mesh.position.z - targetPlateZ) < 0.08 && p.charge > 0.4 && currentScenario !== 'back_corona') {
+                p.state = 'stuck';
+                p.stuckTimer = 0;
+                p.mesh.position.z = targetPlateZ - dir * 0.05;
+              }
+            }
+
+            // Reached outlet duct -> recycle
+            if (p.mesh.position.x > 6.4) {
+              resetParticle(p, false);
+            }
+          } else if (p.state === 'stuck') {
+            p.stuckTimer += dt;
+            // In rapping failure, heavy ash clumps re-entrain into gas
+            if (currentScenario === 'rapping_fail' && p.stuckTimer > 3.5) {
+              p.state = 'flowing';
+              p.charge = 0;
+              p.mesh.material = matUncharged;
+            }
+          } else if (p.state === 'falling') {
+            // Falling into bottom hoppers after rapping
+            p.mesh.position.y -= dt * 2.6;
+            p.mesh.position.z *= 0.96; // Funnel toward hopper center
+            if (p.mesh.position.y < -3.2) {
+              resetParticle(p, false);
+            }
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
