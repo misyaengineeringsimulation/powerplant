@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simulasi 3D Interaktif: Proses Pembakaran Turbin Gas</title>
+    <title>Pembelajaran 3D: Sistem Pembakaran Turbin Gas (DLN & Axial Staging)</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & JetBrains Mono -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
     <!-- Three.js & OrbitControls -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -19,22 +19,23 @@
             overflow: hidden;
             background-color: #070b14;
             color: #e2e8f0;
-            user-select: none;
         }
         .font-mono-tech {
             font-family: 'JetBrains Mono', monospace;
         }
-        /* Custom Scrollbar for panels */
-        ::-webkit-scrollbar {
+        /* Scrollbar rapi untuk sidebar kiri */
+        .custom-scroll::-webkit-scrollbar {
             width: 5px;
-            height: 5px;
         }
-        ::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.5);
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
         }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(56, 189, 248, 0.4);
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
             border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.6);
         }
         /* Custom Range Slider */
         input[type=range] {
@@ -43,14 +44,14 @@
         }
         input[type=range]::-webkit-slider-thumb {
             -webkit-appearance: none;
-            height: 18px;
-            width: 18px;
+            height: 16px;
+            width: 16px;
             border-radius: 50%;
-            background: #f97316;
-            border: 2px solid #fff;
+            background: #38bdf8;
+            border: 2px solid #ffffff;
             cursor: pointer;
-            margin-top: -6px;
-            box-shadow: 0 0 10px rgba(249, 115, 22, 0.8);
+            margin-top: -5px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
             transition: transform 0.15s ease;
         }
         input[type=range]::-webkit-slider-thumb:hover {
@@ -60,580 +61,522 @@
             width: 100%;
             height: 6px;
             cursor: pointer;
-            background: linear-gradient(90deg, #0284c7 0%, #f59e0b 50%, #ef4444 100%);
+            background: #1e293b;
             border-radius: 999px;
+            border: 1px solid #334155;
         }
-        /* 3D Floating Label Styling */
+        input[type=range].slider-explode::-webkit-slider-thumb {
+            background: #f59e0b;
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
+        }
+        /* Label 3D Terproyeksi */
         .label-3d {
             position: absolute;
             transform: translate(-50%, -100%);
             pointer-events: none;
-            transition: opacity 0.25s ease;
-            z-index: 10;
-        }
-        .glass-panel {
-            background: rgba(11, 18, 33, 0.78);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(56, 189, 248, 0.2);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.2s ease;
+            z-index: 15;
         }
     </style>
 </head>
-<body class="w-screen h-screen relative">
+<body class="w-screen h-screen flex overflow-hidden bg-[#070b14] text-slate-200 select-none">
 
-    <!-- 3D WebGL Canvas Container -->
-    <div id="canvas-container" class="w-full h-full absolute inset-0 z-0 cursor-grab active:cursor-grabbing"></div>
-
-    <!-- Container for 3D Projected HTML Labels -->
-    <div id="labels-container" class="w-full h-full absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
-
-    <!-- TOP HEADER & LIVE TELEMETRY BAR -->
-    <header class="absolute top-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <!-- Title Badge -->
-        <div class="glass-panel rounded-xl px-4 py-2.5 pointer-events-auto inline-flex items-center justify-between gap-4 max-w-full">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/30 shrink-0">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="text-sm sm:text-base font-bold tracking-wide text-white leading-tight">
-                        DIAGRAM 3D TURBIN GAS <span class="text-cyan-400 font-normal text-xs ml-1 hidden sm:inline">| DLN & AXIAL STAGING</span>
-                    </h1>
-                    <p class="text-[11px] text-slate-400">Simulasi Cutaway Pembakaran: Mode Pilot, Premix & Axial</p>
-                </div>
+    <!-- =====================================================================
+         PANEL KIRI: KONTROL PEMBELAJARAN & PENJELASAN KOMPONEN (NON-OVERLAP)
+    ====================================================================== -->
+    <aside id="left-sidebar" class="w-[380px] max-w-[90vw] h-full bg-[#0b1221] border-r border-slate-800 flex flex-col shrink-0 transition-all duration-300 z-30">
+        
+        <!-- Top Navigation & Minimize Bar -->
+        <div class="px-4 py-3 bg-[#0f172a] border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <a id="btn-back-index" href="./index.html" onclick="navigateToIndex(event)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold transition">
+                <span>← Index</span>
+            </a>
+            <div class="text-center flex-1 min-w-0">
+                <div class="text-xs font-bold text-white truncate">Turbin Gas: Pembakaran DLN</div>
+                <div class="text-[10px] text-slate-400 truncate">Simulasi Rekayasa 3D Interaktif</div>
             </div>
-            <!-- Mobile Menu Toggle -->
-            <button id="toggle-hud-btn" class="lg:hidden p-2 rounded-lg bg-slate-800/80 text-cyan-400 border border-cyan-500/30 text-xs font-medium">
-                Panel
+            <button id="btn-minimize-sidebar" title="Perkecil Panel Kiri" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center font-bold text-sm transition">
+                −
             </button>
         </div>
 
-        <!-- Live Telemetry Readout -->
-        <div id="telemetry-bar" class="glass-panel rounded-xl px-3 py-2 pointer-events-auto grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 text-xs">
-            <div class="px-2 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50">
-                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Putaran Poros</div>
-                <div class="font-mono-tech font-bold text-cyan-400 text-sm sm:text-base"><span id="val-rpm">9,450</span> <span class="text-[10px] font-normal text-slate-400">RPM</span></div>
-            </div>
-            <div class="px-2 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50">
-                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Suhu Ruang Bakar</div>
-                <div class="font-mono-tech font-bold text-orange-400 text-sm sm:text-base"><span id="val-temp">1,280</span> <span class="text-[10px] font-normal text-slate-400">°C</span></div>
-            </div>
-            <div class="px-2 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50">
-                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Emisi NOx</div>
-                <div class="font-mono-tech font-bold text-indigo-400 text-sm sm:text-base"><span id="val-nox">18</span> <span class="text-[10px] font-normal text-slate-400">ppm</span></div>
-            </div>
-            <div class="px-2 py-1 rounded-lg bg-slate-900/60 border border-slate-700/50">
-                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Daya Generator</div>
-                <div class="font-mono-tech font-bold text-emerald-400 text-sm sm:text-base"><span id="val-power">42.8</span> <span class="text-[10px] font-normal text-slate-400">MW</span></div>
-            </div>
-        </div>
-    </header>
+        <!-- Scrollable Content Area -->
+        <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
 
-    <!-- MAIN HUD WRAPPER (Collapsible on mobile) -->
-    <div id="hud-panels" class="transition-opacity duration-300">
+            <!-- 1. KONTROL SIMULASI & BONGKAR PASANG -->
+            <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">1. Kontrol Simulasi & Model</h2>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-play-pause" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition flex items-center gap-1">
+                            <span id="play-icon">⏸</span>
+                            <span id="play-text">Jeda</span>
+                        </button>
+                        <button id="btn-reset-all" title="Rakit Kembali & Reset Kamera" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition">
+                            ↺ Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kecepatan / Beban Masuk -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-300 font-medium">Kecepatan / Beban Turbin</span>
+                        <span id="speed-val-text" class="font-mono-tech font-bold text-cyan-300">65%</span>
+                    </div>
+                    <input id="speed-slider" type="range" min="15" max="100" value="65" class="w-full">
+                </div>
+
+                <!-- Bongkar Pasang (Exploded View) -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-300 font-medium">Bongkar Pasang (Explode)</span>
+                        <span id="explode-val-text" class="font-mono-tech font-bold text-amber-400">0%</span>
+                    </div>
+                    <input id="explode-slider" type="range" min="0" max="100" value="0" class="w-full slider-explode">
+                </div>
+
+                <!-- Tampilan Casing, Arah Aliran & Label 3D -->
+                <div class="grid grid-cols-3 gap-1.5 pt-1">
+                    <button id="btn-casing" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
+                        ✂️ Potong 180°
+                    </button>
+                    <button id="btn-arrows" class="px-2 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-[11px] font-medium text-cyan-200 transition">
+                        ➔ Arah Aliran
+                    </button>
+                    <button id="btn-labels" class="px-2 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-[11px] font-medium text-cyan-200 transition">
+                        🏷️ Label 3D
+                    </button>
+                </div>
+
+                <!-- Ringkasan Kondisi Saat Ini (Bahasa Sederhana) -->
+                <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1.5 text-[11px]">
+                    <div class="grid grid-cols-3 gap-1.5 text-center pb-1.5 border-b border-slate-800/80">
+                        <div>
+                            <div class="text-[10px] text-slate-400">Putaran Poros</div>
+                            <div id="status-rpm" class="font-mono-tech font-bold text-cyan-300">Stabil Tinggi</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-slate-400">Nyala Api</div>
+                            <div id="status-flame" class="font-mono-tech font-bold text-indigo-300">Biru-Ungu DLN</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-slate-400">Emisi NOx</div>
+                            <div id="status-nox" class="font-mono-tech font-bold text-emerald-400">Sangat Rendah</div>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 font-semibold">Apa yang terjadi saat ini: </span>
+                        <span id="live-summary-text" class="text-slate-200 leading-relaxed">
+                            Udara terkompresi bercampur merata dengan bahan bakar di swirler Premix menghasilkan nyala api biru-ungu bersih bersuhu terkendali.
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. MODE KERJA & SIMULASI GANGGUAN -->
+            <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">2. Mode Kerja & Fenomena</h2>
+                    <span id="scenario-badge" class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">NORMAL</span>
+                </div>
+
+                <select id="scenario-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-cyan-400">
+                    <option value="premix">Normal: Operasi Premix (DLN Rendah NOx)</option>
+                    <option value="pilot">Mode Beban Rendah: Nyala Pilot (Difusi)</option>
+                    <option value="axial">Mode Beban Puncak: Injeksi Axial Aktif</option>
+                    <option value="fault_clog">Gangguan: Injektor Premix Tersumbat</option>
+                    <option value="fault_surge">Gangguan: Surge / Stall Kompresor</option>
+                </select>
+
+                <!-- Kartu Penjelasan Fenomena / Gangguan -->
+                <div id="scenario-card" class="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800 space-y-1.5 text-[11px]">
+                    <div>
+                        <span class="font-semibold text-cyan-300">Apa yang Terjadi: </span>
+                        <span id="scen-what" class="text-slate-300">Bahan bakar gas dicampur secara homogen dengan udara bertekanan di swirler utama sebelum terbakar.</span>
+                    </div>
+                    <div>
+                        <span class="font-semibold text-amber-300">Penyebab Utama: </span>
+                        <span id="scen-cause" class="text-slate-300">Operasi beban menengah-tinggi mengaktifkan sistem Dry Low NOx (DLN) untuk mencegah titik panas lokal.</span>
+                    </div>
+                    <div>
+                        <span class="font-semibold text-rose-300">Tanda yang Terlihat: </span>
+                        <span id="scen-sign" class="text-slate-300">Nyala api berwarna biru-ungu stabil di ruang bakar, putaran poros halus, dan aliran gas buang merata.</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. DAFTAR SUB-KOMPONEN BERNOMOR (1–8) -->
+            <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">3. Daftar Komponen (1–8)</h2>
+                    <span class="text-[10px] text-slate-400">Klik di daftar / model 3D</span>
+                </div>
+                <div id="component-list" class="space-y-1">
+                    <!-- Diisi secara dinamis oleh JS -->
+                </div>
+            </section>
+
+            <!-- 4. KARTU BELAJAR KOMPONEN TERPILIH -->
+            <section id="component-learning-card" class="bg-slate-900/90 border border-slate-700 rounded-xl p-3.5 space-y-2.5 border-l-4" style="border-left-color: #6366f1;">
+                <div class="flex items-center gap-2">
+                    <span id="learn-num-badge" class="w-6 h-6 rounded-md font-mono-tech font-bold text-xs flex items-center justify-center text-white shrink-0" style="background-color: #6366f1;">4</span>
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Kartu Belajar Komponen</div>
+                        <h3 id="learn-title" class="text-xs font-bold text-white">Swirler Premix Utama (DLN)</h3>
+                    </div>
+                </div>
+
+                <div class="space-y-2 text-[11px] leading-relaxed">
+                    <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+                        <div class="font-semibold text-cyan-300 mb-0.5">🎯 Fungsi Utama</div>
+                        <p id="learn-func" class="text-slate-300">Mencampur udara bertekanan dan bahan bakar secara merata sebelum masuk ke zona pembakaran.</p>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+                        <div class="font-semibold text-emerald-300 mb-0.5">⚙️ Prinsip Kerja Saat Normal</div>
+                        <p id="learn-work" class="text-slate-300">Sudu pengarah (swirl vanes) memutar aliran udara agar campuran bahan bakar-udara homogen (lean premixed) sehingga nyala api tidak terlalu panas dan emisi NOx rendah.</p>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+                        <div class="font-semibold text-amber-300 mb-0.5">🔩 Karakteristik & Material</div>
+                        <p id="learn-mat" class="text-slate-300">Paduan nikel tahan panas (Inconel) dengan saluran injeksi mikro presisi tinggi.</p>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+                        <div class="font-semibold text-rose-300 mb-0.5">⚠️ Dampak Jika Bermasalah</div>
+                        <p id="learn-fault" class="text-slate-300">Penyumbatan atau keausan saluran menyebabkan campuran tidak merata, memicu nyala balik (flashback), getaran pembakaran, dan lonjakan NOx.</p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         KANAN: VIEWPORT 3D INTERAKTIF PENUH
+    ====================================================================== -->
+    <main id="viewport-wrapper" class="flex-1 h-full relative bg-[#070b14] overflow-hidden">
         
-        <!-- LEFT/TOP-LEFT STAGE SELECTOR & TECHNICAL CARD -->
-        <aside class="absolute left-3 sm:left-4 top-32 sm:top-24 z-20 w-[calc(100vw-24px)] sm:w-80 flex flex-col gap-3 pointer-events-none max-h-[calc(100vh-225px)] overflow-y-auto pr-1">
-            
-            <!-- Stage Navigation Pills -->
-            <div class="glass-panel rounded-xl p-3 pointer-events-auto">
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400 mb-2 flex items-center justify-between">
-                    <span>Tahapan Proses (Fokus Kamera)</span>
-                    <span class="text-[10px] text-slate-400 font-normal">Klik untuk zoom</span>
-                </div>
-                <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5" id="stage-buttons">
-                    <button data-stage="overview" class="stage-btn active text-left px-3 py-2 rounded-lg text-xs font-medium transition-all bg-cyan-500/20 border border-cyan-400 text-white flex items-center justify-between">
-                        <span>🔍 Tampilan Penuh</span>
-                        <span class="text-[10px] text-cyan-300">All</span>
-                    </button>
-                    <button data-stage="intake" class="stage-btn text-left px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800/60 hover:bg-slate-700/70 border border-slate-700/70 text-slate-300 flex items-center justify-between">
-                        <span>1. Saluran Masuk Udara</span>
-                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
-                    </button>
-                    <button data-stage="compressor" class="stage-btn text-left px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800/60 hover:bg-slate-700/70 border border-slate-700/70 text-slate-300 flex items-center justify-between">
-                        <span>2. Kompresor Aksial</span>
-                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-                    </button>
-                    <button data-stage="combustor" class="stage-btn text-left px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800/60 hover:bg-slate-700/70 border border-slate-700/70 text-slate-300 flex items-center justify-between">
-                        <span>3. Ruang Bakar & Injektor</span>
-                        <span class="w-2 h-2 rounded-full bg-orange-500"></span>
-                    </button>
-                    <button data-stage="turbine" class="stage-btn text-left px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800/60 hover:bg-slate-700/70 border border-slate-700/70 text-slate-300 flex items-center justify-between">
-                        <span>4. Turbin Gas Panas</span>
-                        <span class="w-2 h-2 rounded-full bg-red-500"></span>
-                    </button>
-                    <button data-stage="exhaust" class="stage-btn text-left px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800/60 hover:bg-slate-700/70 border border-slate-700/70 text-slate-300 flex items-center justify-between">
-                        <span>5. Buang & Generator</span>
-                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Technical Explanation Card (Stage + Active Fuel Mode) -->
-            <div class="glass-panel rounded-xl p-3.5 pointer-events-auto border-l-4 border-l-orange-500" id="info-card">
-                <div class="flex items-center justify-between mb-1">
-                    <span id="info-badge" class="text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">Sistem Terpadu</span>
-                    <span id="info-thermodynamics" class="text-[11px] font-mono-tech text-amber-400">Siklus Brayton</span>
-                </div>
-                <h2 id="info-title" class="text-sm font-bold text-white mb-1.5">Diagram Alir Pembakaran Turbin Gas</h2>
-                <p id="info-desc" class="text-xs text-slate-300 leading-relaxed mb-2.5">
-                    Udara atmosfer dimampatkan oleh kompresor bertekanan tinggi, dicampur dengan bahan bakar melalui sistem injeksi multi-tahap (Pilot, Premix, Axial) untuk menghasilkan gas panas rendah emisi.
-                </p>
-
-                <!-- Active Fuel Mode Insight Box -->
-                <div class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-700/80 mb-2.5">
-                    <div class="flex items-center justify-between mb-1">
-                        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Karakteristik Mode Aktif</span>
-                        <span id="mode-insight-badge" class="text-[10px] font-mono-tech font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">PREMIX (DLN)</span>
-                    </div>
-                    <p id="mode-insight-desc" class="text-[11px] text-slate-300 leading-snug">
-                        Bahan bakar dicampur merata dengan udara bertekanan di swirler utama sebelum terbakar. Nyala api biru-ungu bersih menekan suhu puncak lokal dan emisi NOx.
-                    </p>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-700/60 text-[11px]">
-                    <div>
-                        <span class="text-slate-400 block text-[10px]">Kondisi Tekanan</span>
-                        <span id="info-pressure-detail" class="font-semibold text-sky-300">1 atm → 18 bar</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-400 block text-[10px]">Konversi Energi</span>
-                        <span id="info-energy-detail" class="font-semibold text-orange-300">Kimia → Termal → Listrik</span>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- RIGHT FUEL MODE CONTROL & LEGEND PANEL -->
-        <aside class="lg:block absolute right-3 sm:right-4 bottom-28 lg:bottom-auto lg:top-24 z-20 glass-panel rounded-xl p-3.5 w-[calc(100vw-24px)] sm:w-80 lg:w-72 pointer-events-auto max-h-[42vh] lg:max-h-[calc(100vh-225px)] overflow-y-auto">
-            <div class="flex items-center justify-between mb-2">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                    <span>🔥 Mode Pembakaran</span>
-                </h3>
-                <span id="active-mode-status" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
-                    PREMIX AKTIF
-                </span>
-            </div>
-
-            <!-- Mode Selector Grid -->
-            <div class="grid grid-cols-2 gap-1.5 mb-3" id="fuel-mode-buttons">
-                <button data-fmode="auto" class="fmode-btn active px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border bg-cyan-500/20 border-cyan-400 text-white flex items-center justify-between">
-                    <span>⚡ Auto (Beban)</span>
-                    <span class="text-[9px] text-cyan-300">AUTO</span>
-                </button>
-                <button data-fmode="pilot" class="fmode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition border bg-slate-800/70 hover:bg-slate-700/70 border-slate-700 text-slate-300 flex items-center justify-between">
-                    <span>🔸 Pilot</span>
-                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                </button>
-                <button data-fmode="premix" class="fmode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition border bg-slate-800/70 hover:bg-slate-700/70 border-slate-700 text-slate-300 flex items-center justify-between">
-                    <span>💠 Premix</span>
-                    <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
-                </button>
-                <button data-fmode="axial" class="fmode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition border bg-slate-800/70 hover:bg-slate-700/70 border-slate-700 text-slate-300 flex items-center justify-between">
-                    <span>🚀 Axial</span>
-                    <span class="w-2 h-2 rounded-full bg-orange-500"></span>
-                </button>
-            </div>
-
-            <!-- Fuel Split Distribution Bars -->
-            <div class="space-y-2 mb-3 p-2.5 rounded-lg bg-slate-900/70 border border-slate-700/60">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Distribusi Suplai Bahan Bakar</div>
-                
-                <!-- Pilot Bar -->
-                <div>
-                    <div class="flex justify-between text-[11px] mb-0.5">
-                        <span class="text-amber-300 font-medium">Nozzle Pilot (Tengah)</span>
-                        <span id="split-pilot-val" class="font-mono-tech font-bold text-amber-300">10%</span>
-                    </div>
-                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div id="split-pilot-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 10%"></div>
-                    </div>
-                </div>
-
-                <!-- Premix Bar -->
-                <div>
-                    <div class="flex justify-between text-[11px] mb-0.5">
-                        <span class="text-indigo-300 font-medium">Swirler Premix (DLN)</span>
-                        <span id="split-premix-val" class="font-mono-tech font-bold text-indigo-300">90%</span>
-                    </div>
-                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div id="split-premix-bar" class="h-full bg-indigo-400 transition-all duration-300" style="width: 90%"></div>
-                    </div>
-                </div>
-
-                <!-- Axial Bar -->
-                <div>
-                    <div class="flex justify-between text-[11px] mb-0.5">
-                        <span class="text-orange-400 font-medium">Injektor Axial (Hilir)</span>
-                        <span id="split-axial-val" class="font-mono-tech font-bold text-orange-400">0%</span>
-                    </div>
-                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div id="split-axial-bar" class="h-full bg-orange-500 transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Compact Fluid & Flame Legend -->
-            <div class="hidden lg:block pt-2.5 border-t border-slate-700/60">
-                <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Legenda Warna & Nyala Api</h4>
-                <div class="space-y-1.5 text-[11px]">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
-                        <span class="text-slate-300">Udara Masuk → <span class="text-cyan-300">Terkompresi</span></span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
-                        <span class="text-slate-300">Api Pilot (Difusi Oranye Pekat)</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 shrink-0"></span>
-                        <span class="text-slate-300">Api Premix (Biru-Ungu Rendah NOx)</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0"></span>
-                        <span class="text-slate-300">Api Axial (Injeksi Sekunder Hilir)</span>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- BOTTOM SIMULATION CONTROL BAR -->
-        <footer class="absolute bottom-3 sm:bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:min-w-[640px] max-w-4xl z-20 glass-panel rounded-2xl p-3 sm:px-5 sm:py-3.5 pointer-events-auto">
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-6">
-                
-                <!-- Throttle / Combustion Intensity Slider -->
-                <div class="flex-1">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label for="throttle-slider" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <span>⚙️ Beban Turbin (Throttle / Load)</span>
-                        </label>
-                        <span id="throttle-label" class="font-mono-tech text-xs font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                            65% (Mode Premix)
-                        </span>
-                    </div>
-                    <input type="range" id="throttle-slider" min="10" max="100" value="65" class="w-full">
-                    <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono-tech">
-                        <span>0-35% PILOT</span>
-                        <span>36-75% PREMIX</span>
-                        <span>76-100% AXIAL</span>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- RIGHT LEGEND PANEL (Desktop) -->
-        <div class="hidden xl:block absolute right-4 top-24 z-20 glass-panel rounded-xl p-3.5 w-64 pointer-events-auto">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2.5">Legenda Aliran Fluida</h3>
-            <div class="space-y-2 text-xs">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_8px_#3b82f6] shrink-0"></span>
-                    <div>
-                        <div class="font-medium text-slate-200">Udara Masuk (Dingin)</div>
-                        <div class="text-[10px] text-slate-400">~25°C | Tekanan Atmosfer</div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <span class="w-3 h-3 rounded-full bg-cyan-300 shadow-[0_0_8px_#67e8f9] shrink-0"></span>
-                    <div>
-                        <div class="font-medium text-slate-200">Udara Terkompresi</div>
-                        <div class="text-[10px] text-slate-400">~420°C | Tekanan Tinggi</div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <span class="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_8px_#facc15] shrink-0"></span>
-                    <div>
-                        <div class="font-medium text-slate-200">Injeksi Bahan Bakar</div>
-                        <div class="text-[10px] text-slate-400">Gas Alam / Avtur Teratomisasi</div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <span class="w-3 h-3 rounded-full bg-orange-500 shadow-[0_0_8px_#f97316] shrink-0"></span>
-                    <div>
-                        <div class="font-medium text-slate-200">Gas Pembakaran & Ekspansi</div>
-                        <div class="text-[10px] text-slate-400">~1,350°C | Kecepatan Supersonik</div>
-                    </div>
-                </div>
-            </div>
-            <div class="mt-3 pt-2.5 border-t border-slate-700/60 text-[10px] text-slate-400 leading-normal">
-                💡 <b>Kontrol 3D:</b> Seret mouse/sentuh untuk memutar, scroll/cubit untuk zoom, klik kanan untuk menggeser.
-            </div>
+        <!-- Floating Pill saat Sidebar Kiri di-Minimize -->
+        <div id="minimized-toolbar" class="hidden absolute top-3 left-3 z-30 flex items-center gap-2 bg-[#0f172a]/90 backdrop-blur-md border border-slate-700 px-3 py-1.5 rounded-xl shadow-xl">
+            <a href="./index.html" onclick="navigateToIndex(event)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold transition">
+                ← Index
+            </a>
+            <button id="btn-expand-sidebar" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition flex items-center gap-1">
+                <span>+</span>
+                <span>Buka Panel Belajar</span>
+            </button>
         </div>
 
-        <!-- BOTTOM SIMULATION CONTROL BAR -->
-        <footer class="absolute bottom-3 sm:bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:min-w-[640px] max-w-4xl z-20 glass-panel rounded-2xl p-3 sm:px-5 sm:py-3.5 pointer-events-auto">
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-6">
-                
-                <!-- Throttle / Combustion Intensity Slider -->
-                <div class="flex-1">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label for="throttle-slider" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <span>🔥 Beban & Pembakaran (Throttle)</span>
-                        </label>
-                        <span id="throttle-label" class="font-mono-tech text-xs font-bold px-2 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">
-                            75% (Beban Normal)
-                        </span>
-                    </div>
-                    <input type="range" id="throttle-slider" min="15" max="100" value="75" class="w-full">
-                    <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono-tech">
-                        <span>IDLE (15%)</span>
-                        <span>NOMINAL (75%)</span>
-                        <span>FULL LOAD (100%)</span>
-                    </div>
-                </div>
+        <!-- Petunjuk Singkat Navigasi 3D di Pojok Kanan Bawah -->
+        <div class="absolute bottom-3 right-3 z-20 bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-lg px-3 py-1.5 text-[11px] text-slate-400 pointer-events-none hidden sm:flex items-center gap-3">
+            <span>🖱️ Seret: Putar</span>
+            <span>🔍 Scroll: Zoom</span>
+            <span>👆 Klik Komponen: Fokus & Pelajari</span>
+        </div>
 
-                <!-- Action Toggles -->
-                <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-700/60">
-                    <!-- Play / Pause -->
-                    <button id="btn-play-pause" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-lg shadow-cyan-600/20">
-                        <span id="play-icon">⏸</span>
-                        <span id="play-text">Jeda</span>
-                    </button>
+        <!-- Toast Notifikasi Fallback Navigasi Index -->
+        <div id="nav-toast" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-40 bg-slate-900 border border-cyan-500/50 text-slate-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs flex items-center gap-3">
+            <span>Navigasi otomatis dibatasi sandbox browser. Silakan buka halaman indeks:</span>
+            <a href="./index.html" target="_top" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold">Buka index.html</a>
+            <button onclick="document.getElementById('nav-toast').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold">✕</button>
+        </div>
 
-                    <!-- Cutaway / X-Ray Toggle -->
-                    <button id="btn-cutaway" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 text-xs font-medium transition flex items-center gap-1.5" title="Ubah Tampilan Casing">
-                        <span>✂️</span>
-                        <span id="cutaway-text">Potongan 180°</span>
-                    </button>
+        <!-- 3D WebGL Canvas Container -->
+        <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
-                    <!-- 3D Labels Toggle -->
-                    <button id="btn-labels" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 text-xs font-medium transition flex items-center gap-1.5" title="Tampilkan/Sembunyikan Label 3D">
-                        <span>🏷️</span>
-                        <span class="hidden md:inline">Label</span>
-                    </button>
-                </div>
-
-            </div>
-        </footer>
-    </div>
+        <!-- Projected 3D Component Labels Overlay -->
+        <div id="labels-container" class="w-full h-full absolute inset-0 pointer-events-none overflow-hidden"></div>
+    </main>
 
     <script>
-        /**
-         * SIMULASI 3D INTERAKTIF TURBIN GAS (CUTAWAY & DINAMIKA PEMBAKARAN)
-         * Dibangun menggunakan Three.js (r128)
-         */
+        // =====================================================================
+        // 0. KONFIGURASI NAVIGASI INDEX (AMAN UNTUK IFRAME / SANDBOX)
+        // =====================================================================
+        const INDEX_URL = './index.html';
 
-        // ==========================================
-        // 1. DATA TAHAPAN PROSES & MODE BAHAN BAKAR
-        // ==========================================
-        const FUEL_MODES_INFO = {
-            pilot: {
-                badge: "MODE PILOT (DIFFUSION)",
-                badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-                statusText: "PILOT AKTIF",
-                desc: "100% bahan bakar disemprotkan melalui nozzle pilot di pusat ruang bakar. Menghasilkan nyala api difusi kuning-oranye yang sangat stabil untuk start-up dan beban rendah (≤35%), namun suhu lokal tinggi menghasilkan NOx lebih tinggi."
+        function navigateToIndex(event) {
+            if (event) event.preventDefault();
+            try {
+                if (window.top && window.top !== window) {
+                    window.top.location.href = INDEX_URL;
+                    return;
+                }
+            } catch (err) {
+                // Abaikan error cross-origin jika berjalan di dalam sandboxed iframe
+            }
+            try {
+                window.location.assign(INDEX_URL);
+            } catch (err2) {
+                const toast = document.getElementById('nav-toast');
+                if (toast) toast.classList.remove('hidden');
+            }
+        }
+
+        // =====================================================================
+        // 1. DATA KOMPONEN (1–8) & SKENARIO MODE KERJA / GANGGUAN
+        // =====================================================================
+        const COMPONENTS = [
+            {
+                id: 'intake',
+                num: 1,
+                colorHex: '#3b82f6',
+                name: 'Saluran Masuk Udara (Bellmouth)',
+                shortName: 'Saluran Masuk Udara',
+                func: 'Menghisap dan mengarahkan udara bersih atmosfer ke dalam kompresor dengan hambatan sekecil mungkin.',
+                work: 'Bentuk corong aerodinamis (bellmouth) mempercepat aliran udara secara halus dan merata menuju tingkat pertama sudu kompresor tanpa pusaran liar.',
+                mat: 'Baja karbon berlapis anti-korosi dan paduan aluminium struktural dengan profil lengkung halus.',
+                fault: 'Jika filter tersumbat atau terdapat benda asing (FOD), aliran udara turun drastis, efisiensi merosot, dan sudu kompresor bisa rusak.',
+                camPos: { x: -7.5, y: 2.3, z: 7.2 },
+                lookAt: { x: -6.0, y: 0, z: 0 },
+                labelAnchor: new THREE.Vector3(-6.0, 2.2, 0),
+                explodeOffset: new THREE.Vector3(-2.6, 0, 0)
             },
+            {
+                id: 'compressor',
+                num: 2,
+                colorHex: '#06b6d4',
+                name: 'Kompresor Aksial Multi-Tingkat',
+                shortName: 'Kompresor Aksial',
+                func: 'Memampatkan udara masuk hingga bertekanan dan bersuhu tinggi sebelum masuk ke ruang bakar.',
+                work: 'Pasangan sudu putar (rotor) menambah kecepatan udara, lalu sudu diam (stator) mengubah energi kecepatan tersebut menjadi kenaikan tekanan bertahap (hingga ~18 bar).',
+                mat: 'Paduan Titanium (Ti-6Al-4V) pada tingkat depan dan baja tahan karat khusus pada tingkat belakang.',
+                fault: 'Penumpukan kotoran (fouling) atau gangguan aliran balik memicu fenomena Surge/Stall yang menggetarkan seluruh mesin.',
+                camPos: { x: -3.2, y: 2.3, z: 6.8 },
+                lookAt: { x: -3.4, y: 0, z: 0 },
+                labelAnchor: new THREE.Vector3(-3.4, 1.9, 0),
+                explodeOffset: new THREE.Vector3(-1.3, 0, 0)
+            },
+            {
+                id: 'pilot',
+                num: 3,
+                colorHex: '#f59e0b',
+                name: 'Nozzle Bahan Bakar Pilot',
+                shortName: 'Nozzle Pilot',
+                func: 'Menyediakan nyala api utama yang sangat stabil di pusat ruang bakar saat start-up dan beban rendah.',
+                work: 'Menyemprotkan bahan bakar secara langsung (nyala api difusi kuning-oranye) untuk menjaga api tetap menyala dan menstabilkan nyala premix di sekitarnya.',
+                mat: 'Superalloy tahan suhu ekstrem (Hastelloy-X / Inconel 718) dengan lubang atomisasi presisi.',
+                fault: 'Nozzle aus atau tersumbat karbon menyebabkan penyalaan gagal (flame-out) saat start-up atau nyala api tidak stabil.',
+                camPos: { x: -1.3, y: 2.2, z: 5.2 },
+                lookAt: { x: -1.1, y: 1.15, z: 0 },
+                labelAnchor: new THREE.Vector3(-1.25, 2.45, 0),
+                explodeOffset: new THREE.Vector3(-0.4, 1.35, 0)
+            },
+            {
+                id: 'premix',
+                num: 4,
+                colorHex: '#6366f1',
+                name: 'Swirler Premix Utama (DLN)',
+                shortName: 'Swirler Premix (DLN)',
+                func: 'Mencampur bahan bakar dan udara bertekanan secara homogen sebelum terbakar untuk menekan emisi NOx.',
+                work: 'Sudu pusar (swirler) menciptakan pusaran udara kuat agar bahan bakar tercampur rata (lean premixed), menghasilkan nyala api biru-ungu bersuhu puncak rendah.',
+                mat: 'Paduan nikel kromium tahan panas dengan lapisan pelindung termal (Thermal Barrier Coating).',
+                fault: 'Penyumbatan sebagian saluran premix menciptakan titik panas lokal (hot spots), lonjakan emisi NOx, dan getaran akustik ruang bakar.',
+                camPos: { x: -0.9, y: 2.1, z: 5.4 },
+                lookAt: { x: -0.95, y: 1.15, z: 0 },
+                labelAnchor: new THREE.Vector3(-0.75, 1.95, 0.25),
+                explodeOffset: new THREE.Vector3(0, 1.05, 0)
+            },
+            {
+                id: 'axial',
+                num: 5,
+                colorHex: '#f97316',
+                name: 'Injektor Axial Hilir (Staging)',
+                shortName: 'Injektor Axial Hilir',
+                func: 'Menyuntikkan bahan bakar tambahan di bagian hilir ruang bakar saat beban puncak untuk menambah daya.',
+                work: 'Pada beban tinggi (>75%), injektor menyemprotkan bahan bakar ke aliran gas panas premix (late lean injection) sehingga suhu turbin naik tanpa memicu pembentukan NOx berlebih.',
+                mat: 'Paduan super berbasis kobalt dan nikel dengan pendinginan udara film di sekitar ujung injektor.',
+                fault: 'Kebocoran atau penyumbatan injektor axial mengurangi daya maksimum turbin dan menyebabkan distribusi suhu tidak merata ke bilah turbin.',
+                camPos: { x: 0.7, y: 2.2, z: 5.4 },
+                lookAt: { x: 0.55, y: 1.15, z: 0 },
+                labelAnchor: new THREE.Vector3(0.65, 2.35, 0),
+                explodeOffset: new THREE.Vector3(0.45, 1.25, 0)
+            },
+            {
+                id: 'combustor',
+                num: 6,
+                colorHex: '#ef4444',
+                name: 'Liner Ruang Bakar (Annular)',
+                shortName: 'Liner Ruang Bakar',
+                func: 'Menampung proses pembakaran bertekanan tinggi dan mengarahkan gas panas dengan aman menuju turbin.',
+                work: 'Dilengkapi lubang-lubang pendingin udara (film cooling) di dindingnya sehingga logam tetap terlindungi dari suhu gas pembakaran yang mencapai >1.300°C.',
+                mat: 'Superalloy Hastelloy-X berlapis keramik Zirkonia (TBC) untuk menahan radiasi panas tinggi.',
+                fault: 'Retak termal atau lubang pendingin tersumbat dapat menyebabkan dinding liner meleleh (burn-through) dan merusak komponen hilir.',
+                camPos: { x: 0.1, y: 2.0, z: 6.2 },
+                lookAt: { x: 0.1, y: 0, z: 0 },
+                labelAnchor: new THREE.Vector3(0.1, 1.68, 0),
+                explodeOffset: new THREE.Vector3(0, 0, 0)
+            },
+            {
+                id: 'turbine',
+                num: 7,
+                colorHex: '#ec4899',
+                name: 'Turbin Gas Panas (Power Turbine)',
+                shortName: 'Turbin Gas Panas',
+                func: 'Mengubah energi panas dan tekanan gas hasil pembakaran menjadi energi putar mekanik pada poros.',
+                work: 'Gas panas berekspansi melewati jajaran sudu turbin aerodinamis, memutar poros utama untuk menggerakkan kompresor di depan sekaligus generator di belakang.',
+                mat: 'Superalloy kristal tunggal (Single-Crystal Nickel Alloy) dengan saluran udara pendingin internal di dalam bilah.',
+                fault: 'Suhu gas berlebih (over-temperature) atau erosi partikel panas merusak ujung bilah turbin dan menurunkan efisiensi pembangkitan.',
+                camPos: { x: 3.1, y: 2.3, z: 6.8 },
+                lookAt: { x: 3.0, y: 0, z: 0 },
+                labelAnchor: new THREE.Vector3(2.8, 2.15, 0),
+                explodeOffset: new THREE.Vector3(1.4, 0, 0)
+            },
+            {
+                id: 'exhaust',
+                num: 8,
+                colorHex: '#10b981',
+                name: 'Saluran Buang & Generator',
+                shortName: 'Buang & Generator',
+                func: 'Melepaskan gas sisa pembakaran melalui diffuser dan mengubah putaran poros menjadi energi listrik.',
+                work: 'Diffuser memperlambat gas buang secara halus untuk memulihkan tekanan statis, sementara rotor generator berputar di dalam kumparan stator untuk menghasilkan listrik.',
+                mat: 'Baja tahan panas (Incoloy) pada saluran buang, serta inti baja silikon & lilitan tembaga pada generator.',
+                fault: 'Ketidakseimbangan getaran poros atau suhu gas buang tidak merata (exhaust spread) menandakan gangguan pembakaran di hulu.',
+                camPos: { x: 7.4, y: 2.6, z: 8.2 },
+                lookAt: { x: 6.6, y: 0, z: 0 },
+                labelAnchor: new THREE.Vector3(6.8, 2.35, 0),
+                explodeOffset: new THREE.Vector3(2.8, 0, 0)
+            }
+        ];
+
+        const SCENARIOS = {
             premix: {
-                badge: "MODE PREMIX (DLN)",
-                badgeClass: "bg-indigo-500/20 text-indigo-300 border-indigo-500/40",
-                statusText: "PREMIX AKTIF",
-                desc: "Bahan bakar dicampur secara homogen dengan udara bertekanan di swirler utama sebelum memasuki zona reaksi (lean premixed). Nyala api berubah biru-ungu merata, menurunkan suhu puncak dan menekan emisi NOx secara drastis."
+                badge: 'NORMAL • DLN',
+                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+                flameText: 'Biru-Ungu DLN',
+                noxText: 'Sangat Rendah',
+                noxClass: 'text-emerald-400',
+                summary: 'Udara terkompresi bercampur merata dengan bahan bakar di swirler Premix menghasilkan nyala api biru-ungu bersih bersuhu terkendali.',
+                what: 'Bahan bakar gas dicampur secara homogen dengan udara bertekanan di swirler utama sebelum terbakar (lean premixed combustion).',
+                cause: 'Operasi beban menengah-tinggi mengaktifkan mode Dry Low NOx (DLN) untuk mencegah titik panas lokal di ruang bakar.',
+                sign: 'Nyala api biru-ungu stabil dan merata di ruang bakar, putaran poros halus, serta emisi NOx sangat rendah.'
+            },
+            pilot: {
+                badge: 'BEBAN RENDAH',
+                badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+                flameText: 'Oranye Difusi',
+                noxText: 'Sedang-Tinggi',
+                noxClass: 'text-amber-400',
+                summary: 'Nozzle Pilot di pusat ruang bakar menyuplai 100% bahan bakar untuk menjaga nyala api difusi tetap stabil pada putaran rendah.',
+                what: 'Bahan bakar disemprotkan langsung dari nozzle pilot tanpa pencampuran awal yang luas, membentuk nyala api difusi kuning-oranye terang.',
+                cause: 'Saat start-up atau beban rendah (≤35%), campuran lean premix terlalu mudah padam sehingga dibutuhkan api pilot yang kaya bahan bakar.',
+                sign: 'Nyala api oranye pekat terpusat di kepala ruang bakar, putaran poros rendah-menengah, dan pembentukan NOx termal lebih tinggi.'
             },
             axial: {
-                badge: "MODE AXIAL STAGING",
-                badgeClass: "bg-orange-500/20 text-orange-300 border-orange-500/40",
-                statusText: "AXIAL AKTIF",
-                desc: "Pada beban puncak (>75%), injektor axial di hilir ruang bakar menyuntikkan bahan bakar tambahan (late lean injection) ke aliran gas panas premix. Menambah daya ekspansi turbin secara efisien tanpa lonjakan emisi NOx."
+                badge: 'BEBAN PUNCAK',
+                badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+                flameText: 'Premix + Axial',
+                noxText: 'Rendah Terkendali',
+                noxClass: 'text-cyan-400',
+                summary: 'Injektor Axial di hilir menyuntikkan bahan bakar tambahan ke aliran gas panas premix untuk mendorong daya turbin ke kapasitas puncak.',
+                what: 'Injeksi bahan bakar tahap kedua (late lean injection) aktif di dinding hilir ruang bakar untuk meningkatkan energi ekspansi gas.',
+                cause: 'Kebutuhan daya listrik puncak (>75%) memerlukan tambahan energi panas tanpa memperpanjang waktu tinggal gas di zona suhu tertinggi.',
+                sign: 'Terlihat semburan nyala oranye-terang di bagian hilir ruang bakar menyatu dengan api premix biru-ungu, putaran dan daya maksimum.'
+            },
+            fault_clog: {
+                badge: 'GANGGUAN INJEKTOR',
+                badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                flameText: 'Berkedip Tidak Rata',
+                noxText: 'Lonjakan Tinggi',
+                noxClass: 'text-rose-400',
+                summary: 'PERINGATAN: Penyumbatan pada swirler Premix atas membuat campuran bahan bakar tidak merata dan memicu titik panas lokal berkedip.',
+                what: 'Saluran injeksi premix bagian atas terhambat endapan karbon sehingga distribusi bahan bakar menjadi timpang antara sisi atas dan bawah.',
+                cause: 'Kualitas bahan bakar kurang bersih atau kerak karbon menyumbat lubang injeksi mikro pada swirler premix.',
+                sign: 'Nyala api di ruang bakar berkedip tidak stabil dengan bintik panas oranye-kuning lokal, liner memerah tidak merata, dan putaran sedikit bergetar.'
+            },
+            fault_surge: {
+                badge: 'GANGGUAN SURGE',
+                badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                flameText: 'Terombang-ambing',
+                noxText: 'Tidak Stabil',
+                noxClass: 'text-rose-400',
+                summary: 'PERINGATAN: Fenomena Surge pada kompresor menyebabkan aliran udara berdenyut mundur sesaat dan mengguncang kestabilan nyala api.',
+                what: 'Tekanan di ruang bakar sesaat lebih tinggi daripada kemampuan dorong kompresor, sehingga udara di kompresor mengalami osilasi mundur-maju.',
+                cause: 'Bilah kompresor kotor (fouling) atau perubahan beban mendadak saat aliran udara masuk terhambat.',
+                sign: 'Partikel udara biru di kompresor tampak tersendat dan berbalik arah secara berkala, putaran poros berfluktuasi, dan api ruang bakar berdenyut keras.'
             }
         };
 
-        const STAGES_DATA = {
-            overview: {
-                badge: "Sistem Terpadu",
-                thermo: "Siklus Brayton • Multi-Stage Fuel",
-                title: "Diagram Alir Pembakaran Turbin Gas",
-                desc: "Turbin gas mengubah energi kimia bahan bakar menjadi energi mekanik putar melalui tahapan kompresi, pembakaran multi-tahap (Pilot, Premix, Axial), dan ekspansi turbin.",
-                pressure: "1 atm → 18 bar → 1 atm",
-                energy: "Kimia → Termal → Listrik",
-                camPos: { x: 0.5, y: 4.8, z: 14.5 },
-                target: { x: 0.5, y: 0, z: 0 }
-            },
-            intake: {
-                badge: "Tahap 1 • Udara Masuk",
-                thermo: "Kondisi Ambien (T1, P1)",
-                title: "Saluran Masuk Udara (Air Intake)",
-                desc: "Udara bersih dari atmosfer dihisap masuk ke dalam selubung corong (bellmouth) yang dirancang aerodinamis untuk meminimalkan turbulensi sebelum memasuki tingkat pertama kompresor.",
-                pressure: "~1.01 bar (Atmosfer)",
-                energy: "Energi Kinetik Aliran Masuk",
-                camPos: { x: -7.5, y: 2.5, z: 7.5 },
-                target: { x: -6.2, y: 0, z: 0 }
-            },
-            compressor: {
-                badge: "Tahap 2 • Kompresi",
-                thermo: "Kompresi Adiabatik (1 → 2)",
-                title: "Kompresor Aksial Multi-Tingkat",
-                desc: "Serangkaian sudu putar (rotor) dan sudu diam (stator) memampatkan udara secara bertahap. Udara bertekanan tinggi ini kemudian dialirkan ke swirler premix dan zona pendinginan liner.",
-                pressure: "Naik hingga 15–20x lipat",
-                energy: "Mekanik Poros → Tekanan Udara",
-                camPos: { x: -3.2, y: 2.4, z: 6.8 },
-                target: { x: -3.4, y: 0, z: 0 }
-            },
-            combustor: {
-                badge: "Tahap 3 • Sistem Pembakaran",
-                thermo: "Pilot • Premix • Axial Staging",
-                title: "Ruang Bakar & Injektor Multi-Tahap",
-                desc: "Dilengkapi Nozzle Pilot di tengah untuk stabilitas api, Main Premix Swirler di sekelilingnya untuk pembakaran bersih rendah NOx, serta Injektor Axial di hilir dinding ruang bakar untuk dorongan beban puncak.",
-                pressure: "Konstan Tinggi (~16–18 bar)",
-                energy: "Kimia → Gas Panas Terkendali",
-                camPos: { x: 0.1, y: 2.1, z: 5.8 },
-                target: { x: 0.1, y: 0.45, z: 0 }
-            },
-            turbine: {
-                badge: "Tahap 4 • Ekspansi",
-                thermo: "Ekspansi Adiabatik (3 → 4)",
-                title: "Turbin Gas Panas (Power Turbine)",
-                desc: "Gas panas berkecepatan tinggi hasil pembakaran premix dan axial mengekspansi melalui bilah turbin superalloy, memutar kompresor sekaligus poros generator listrik.",
-                pressure: "Turun Drastis (Ekspansi)",
-                energy: "Energi Termal Gas → Putaran Poros",
-                camPos: { x: 3.2, y: 2.3, z: 6.8 },
-                target: { x: 3.1, y: 0, z: 0 }
-            },
-            exhaust: {
-                badge: "Tahap 5 • Buang & Daya",
-                thermo: "Pelepasan Kalor (4 → 1)",
-                title: "Saluran Buang & Generator Listrik",
-                desc: "Gas sisa pembakaran rendah emisi dilepaskan melalui diffuser saluran buang (exhaust). Poros utama menggerakkan rotor generator sinkron untuk membangkitkan daya listrik (MW).",
-                pressure: "Kembali ke ~1.05 bar",
-                energy: "Energi Mekanik → Energi Listrik (MW)",
-                camPos: { x: 7.5, y: 2.8, z: 8.2 },
-                target: { x: 6.8, y: 0, z: 0 }
-            }
-        };
+        // =====================================================================
+        // 2. INISIALISASI SCENE, KAMERA & RENDERER THREE.JS
+        // =====================================================================
+        const viewportWrapper = document.getElementById('viewport-wrapper');
+        const canvasContainer = document.getElementById('canvas-container');
 
-        // ==========================================
-        // 2. INISIALISASI SCENE, KAMERA & RENDERER
-        // ==========================================
-        const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x070b14);
-        scene.fog = new THREE.FogExp2(0x070b14, 0.028);
+        scene.fog = new THREE.FogExp2(0x070b14, 0.024);
 
-        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-        camera.position.set(0.5, 4.8, 14.5);
+        const camera = new THREE.PerspectiveCamera(42, viewportWrapper.clientWidth / viewportWrapper.clientHeight, 0.1, 120);
+        const DEFAULT_CAM_POS = new THREE.Vector3(0.4, 4.6, 14.8);
+        const DEFAULT_LOOK_AT = new THREE.Vector3(0.4, 0, 0);
+        camera.position.copy(DEFAULT_CAM_POS);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(viewportWrapper.clientWidth, viewportWrapper.clientHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.15;
-        container.appendChild(renderer.domElement);
+        renderer.toneMappingExposure = 1.18;
+        canvasContainer.appendChild(renderer.domElement);
 
-        // OrbitControls
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.06;
-        controls.minDistance = 3.5;
-        controls.maxDistance = 26;
-        controls.maxPolarAngle = Math.PI * 0.85;
-        controls.target.set(0.5, 0, 0);
+        controls.minDistance = 3.2;
+        controls.maxDistance = 28;
+        controls.target.copy(DEFAULT_LOOK_AT);
 
-        // ==========================================
-        // 3. PENCAHAYAAN & LINGKUNGAN INDUSTRIAL
-        // ==========================================
-        const ambientLight = new THREE.AmbientLight(0x334155, 1.3);
-        scene.add(ambientLight);
+        // =====================================================================
+        // 3. PENCAHAYAAN & LINGKUNGAN
+        // =====================================================================
+        scene.add(new THREE.AmbientLight(0x334155, 1.35));
 
-        const dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.6);
+        const dirLight = new THREE.DirectionalLight(0xf1f5f9, 1.55);
         dirLight.position.set(8, 14, 10);
-        dirLight.castShadow = true;
         scene.add(dirLight);
 
         const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.9);
         rimLight.position.set(-10, -5, -8);
         scene.add(rimLight);
 
-        // Lampu dinamis dari dalam ruang bakar (api)
-        const combustionLight = new THREE.PointLight(0xff5500, 4.5, 8);
-        combustionLight.position.set(0, 0.4, 0.5);
-        scene.add(combustionLight);
+        const combustionLightTop = new THREE.PointLight(0x6366f1, 4.5, 8);
+        combustionLightTop.position.set(0, 0.7, 0.5);
+        scene.add(combustionLightTop);
 
-        const combustionLightBottom = new THREE.PointLight(0xff7700, 3.5, 7);
-        combustionLightBottom.position.set(0, -0.4, 0.5);
-        scene.add(combustionLightBottom);
+        const combustionLightBot = new THREE.PointLight(0x6366f1, 4.0, 8);
+        combustionLightBot.position.set(0, -0.7, 0.5);
+        scene.add(combustionLightBot);
 
-        // Lantai Grid Industrial Halus
-        const gridHelper = new THREE.GridHelper(36, 36, 0x1e293b, 0x0f172a);
-        gridHelper.position.y = -3.1;
+        const gridHelper = new THREE.GridHelper(38, 38, 0x1e293b, 0x0f172a);
+        gridHelper.position.y = -3.2;
         scene.add(gridHelper);
 
-        // ==========================================
-        // 4. MATERIAL LOGAM & KOMPONEN 3D
-        // ==========================================
-        const matDarkSteel = new THREE.MeshStandardMaterial({
-            color: 0x334155,
-            metalness: 0.82,
-            roughness: 0.32,
-            side: THREE.DoubleSide
-        });
+        // =====================================================================
+        // 4. MATERIAL LOGAM & KOMPONEN INTERAKTIF (RAYCASTABLE)
+        // =====================================================================
+        const interactiveMeshes = []; // Menyimpan mesh yang bisa diklik
 
-        const matShinyChrome = new THREE.MeshStandardMaterial({
-            color: 0xcbd5e1,
-            metalness: 0.92,
-            roughness: 0.18,
-            side: THREE.DoubleSide
-        });
+        function createPartMaterial(baseColorHex, metalness = 0.8, roughness = 0.3, emissiveHex = 0x000000, emissiveIntensity = 0.1) {
+            return new THREE.MeshStandardMaterial({
+                color: baseColorHex,
+                metalness: metalness,
+                roughness: roughness,
+                emissive: emissiveHex,
+                emissiveIntensity: emissiveIntensity,
+                side: THREE.DoubleSide
+            });
+        }
 
-        const matCompressorBlade = new THREE.MeshStandardMaterial({
-            color: 0x7dd3fc,
-            metalness: 0.85,
-            roughness: 0.22
-        });
+        const matDarkSteel = createPartMaterial(0x334155, 0.82, 0.32);
+        const matShinyChrome = createPartMaterial(0xcbd5e1, 0.92, 0.18);
+        const matIntakeBell = createPartMaterial(0x3b82f6, 0.75, 0.28, 0x1d4ed8, 0.15);
+        const matCompressorBlade = createPartMaterial(0x38bdf8, 0.85, 0.22, 0x0284c7, 0.15);
+        const matPilotNozzle = createPartMaterial(0xf59e0b, 0.72, 0.26, 0xd97706, 0.35);
+        const matPremixSwirler = createPartMaterial(0x6366f1, 0.72, 0.26, 0x4338ca, 0.35);
+        const matAxialInjector = createPartMaterial(0xf97316, 0.72, 0.26, 0xea580c, 0.35);
+        const matCombustorLiner = createPartMaterial(0x9a3412, 0.70, 0.35, 0xef4444, 0.35);
+        const matTurbineBlade = createPartMaterial(0xf472b6, 0.85, 0.25, 0xbe185d, 0.3);
+        const matGenerator = createPartMaterial(0x10b981, 0.78, 0.30, 0x047857, 0.2);
+        const matCutawayRim = createPartMaterial(0xef4444, 0.5, 0.4, 0x7f1d1d, 0.3);
 
-        const matTurbineBlade = new THREE.MeshStandardMaterial({
-            color: 0xfdba74,
-            emissive: 0x7c2d12,
-            emissiveIntensity: 0.35,
-            metalness: 0.85,
-            roughness: 0.25
-        });
-
-        const matCutawayWall = new THREE.MeshStandardMaterial({
-            color: 0xef4444,
-            emissive: 0x450a0a,
-            emissiveIntensity: 0.3,
-            metalness: 0.5,
-            roughness: 0.4
-        });
-
-        const matCombustorLiner = new THREE.MeshStandardMaterial({
-            color: 0x9a3412,
-            emissive: 0xea580c,
-            emissiveIntensity: 0.45,
-            metalness: 0.7,
-            roughness: 0.35,
-            side: THREE.DoubleSide
-        });
-
-        // Material Pipa Bahan Bakar Dinamis (menyala sesuai mode aktif)
-        const matPilotPipe = new THREE.MeshStandardMaterial({
-            color: 0xfacc15,
-            emissive: 0xd97706,
-            emissiveIntensity: 0.5,
-            metalness: 0.6,
-            roughness: 0.3
-        });
-
-        const matPremixPipe = new THREE.MeshStandardMaterial({
-            color: 0x818cf8,
-            emissive: 0x4f46e5,
-            emissiveIntensity: 0.5,
-            metalness: 0.6,
-            roughness: 0.3
-        });
-
-        const matAxialPipe = new THREE.MeshStandardMaterial({
-            color: 0xf97316,
-            emissive: 0xea580c,
-            emissiveIntensity: 0.4,
-            metalness: 0.6,
-            roughness: 0.3
-        });
-
-        // Material Casing Luar (Cutaway 180 derajat atau Transparan)
         const matOuterCasing = new THREE.MeshStandardMaterial({
             color: 0x475569,
             metalness: 0.78,
@@ -643,48 +586,87 @@
             opacity: 1.0
         });
 
-        // ==========================================
-        // 5. KONSTRUKSI MODEL 3D TURBIN GAS (CUTAWAY)
-        // ==========================================
+        function registerClickable(mesh, componentId) {
+            mesh.userData.componentId = componentId;
+            interactiveMeshes.push(mesh);
+        }
+
+        // =====================================================================
+        // 5. KONSTRUKSI GRUP SUB-KOMPONEN 3D (1–8) UNTUK BONGKAR PASANG
+        // =====================================================================
         const turbineRoot = new THREE.Group();
         scene.add(turbineRoot);
 
-        // Group khusus komponen yang berputar (Poros, Rotor Kompresor, Rotor Turbin, Rotor Generator)
-        const rotatingAssembly = new THREE.Group();
-        turbineRoot.add(rotatingAssembly);
+        // Grup terpisah tiap komponen agar bisa di-explode secara presisi
+        const partGroups = {
+            intake: new THREE.Group(),
+            compressor: new THREE.Group(),
+            pilot: new THREE.Group(),
+            premix: new THREE.Group(),
+            axial: new THREE.Group(),
+            combustor: new THREE.Group(),
+            turbine: new THREE.Group(),
+            exhaust: new THREE.Group(),
+            casing: new THREE.Group()
+        };
 
-        // --- A. POROS UTAMA (CENTRAL SHAFT) ---
-        const shaftGeo = new THREE.CylinderGeometry(0.32, 0.32, 13.5, 32);
-        shaftGeo.rotateZ(Math.PI / 2);
-        const mainShaft = new THREE.Mesh(shaftGeo, matShinyChrome);
-        mainShaft.position.x = 0.6;
-        rotatingAssembly.add(mainShaft);
+        Object.values(partGroups).forEach(g => turbineRoot.add(g));
 
-        // Kerucut Hidung Depan (Spinner Nose Cone)
-        const noseGeo = new THREE.ConeGeometry(0.55, 1.3, 32);
-        noseGeo.rotateZ(Math.PI / 2);
-        const noseCone = new THREE.Mesh(noseGeo, matShinyChrome);
+        // Sub-grup berputar di dalam kompresor & turbin
+        const compressorRotorSpin = new THREE.Group();
+        partGroups.compressor.add(compressorRotorSpin);
+
+        const turbineRotorSpin = new THREE.Group();
+        partGroups.turbine.add(turbineRotorSpin);
+
+        const shaftSpin = new THREE.Group();
+        turbineRoot.add(shaftSpin);
+
+        // --- POROS UTAMA (CENTRAL SHAFT) ---
+        const shaftMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.30, 0.30, 13.6, 28).rotateZ(Math.PI / 2),
+            matShinyChrome
+        );
+        shaftMesh.position.x = 0.6;
+        shaftSpin.add(shaftMesh);
+
+        // --- [1] SALURAN MASUK UDARA (AIR INTAKE BELLMOUTH) ---
+        const intakePoints = [
+            new THREE.Vector2(2.38, -6.6),
+            new THREE.Vector2(1.92, -5.2),
+            new THREE.Vector2(1.85, -4.85)
+        ];
+        const intakeBellGeo = new THREE.LatheGeometry(intakePoints, 36, Math.PI * 0.5, Math.PI);
+        intakeBellGeo.rotateZ(-Math.PI / 2);
+        const intakeBell = new THREE.Mesh(intakeBellGeo, matIntakeBell);
+        registerClickable(intakeBell, 'intake');
+        partGroups.intake.add(intakeBell);
+
+        const noseCone = new THREE.Mesh(
+            new THREE.ConeGeometry(0.55, 1.35, 28).rotateZ(Math.PI / 2),
+            matShinyChrome
+        );
         noseCone.position.x = -5.5;
-        rotatingAssembly.add(noseCone);
+        registerClickable(noseCone, 'intake');
+        partGroups.intake.add(noseCone);
 
-        // --- B. KOMPRESOR AKSIAL MULTI-TINGKAT (X: -4.8 s/d -1.8) ---
+        // --- [2] KOMPRESOR AKSIAL MULTI-TINGKAT ---
         const compressorStages = 6;
         for (let s = 0; s < compressorStages; s++) {
             const xPos = -4.7 + s * 0.52;
             const progress = s / (compressorStages - 1);
-            // Diameter mengecil ke arah ruang bakar untuk memampatkan udara
             const outerRadius = 1.75 - progress * 0.42;
             const hubRadius = 0.55 + progress * 0.25;
 
-            // Rotor Hub Disk
-            const diskGeo = new THREE.CylinderGeometry(hubRadius, hubRadius, 0.22, 24);
-            diskGeo.rotateZ(Math.PI / 2);
-            const disk = new THREE.Mesh(diskGeo, matDarkSteel);
+            const disk = new THREE.Mesh(
+                new THREE.CylinderGeometry(hubRadius, hubRadius, 0.22, 24).rotateZ(Math.PI / 2),
+                matDarkSteel
+            );
             disk.position.x = xPos;
-            rotatingAssembly.add(disk);
+            registerClickable(disk, 'compressor');
+            compressorRotorSpin.add(disk);
 
-            // Bilah Rotor Kompresor (Berputar)
-            const bladeCount = 18 + s * 2;
+            const bladeCount = 16 + s * 2;
             const bladeLength = outerRadius - hubRadius;
             const bladeGeo = new THREE.BoxGeometry(0.06, bladeLength, 0.16);
             for (let b = 0; b < bladeCount; b++) {
@@ -693,118 +675,119 @@
                 const rMid = hubRadius + bladeLength * 0.5;
                 blade.position.set(xPos, Math.cos(angle) * rMid, Math.sin(angle) * rMid);
                 blade.rotation.x = angle;
-                blade.rotation.y = 0.45; // Sudut serang aerodinamis
-                rotatingAssembly.add(blade);
+                blade.rotation.y = 0.45;
+                registerClickable(blade, 'compressor');
+                compressorRotorSpin.add(blade);
             }
 
-            // Bilah Stator (Diam di bagian belakang casing atas/bawah - setengah lingkaran)
             if (s < compressorStages - 1) {
                 const statorX = xPos + 0.26;
                 for (let b = 0; b < bladeCount; b++) {
                     const angle = (b / bladeCount) * Math.PI * 2;
-                    // Hanya tampilkan di bagian belakang (Z < 0.1) agar tampak potongan melintang
                     if (Math.sin(angle) < 0.15) {
                         const stator = new THREE.Mesh(bladeGeo, matDarkSteel);
                         const rMid = hubRadius + bladeLength * 0.5;
                         stator.position.set(statorX, Math.cos(angle) * rMid, Math.sin(angle) * rMid);
                         stator.rotation.x = angle;
                         stator.rotation.y = -0.35;
-                        turbineRoot.add(stator);
+                        registerClickable(stator, 'compressor');
+                        partGroups.compressor.add(stator);
                     }
                 }
             }
         }
 
-        // --- C. RUANG BAKAR ANNULAR (COMBUSTION CHAMBER: X: -1.3 s/d 1.5) ---
-        // Liner ruang bakar bagian atas dan bawah (potongan melintang)
-        function createCutawayArcCylinder(rTop, rBot, length, radialSegments, isInner) {
-            // Membuat setengah silinder bagian belakang (theta dari PI/2 ke 3*PI/2 sehingga Z <= 0)
+        // --- [3] NOZZLE PILOT, [4] SWIRLER PREMIX, [5] INJEKTOR AXIAL ---
+        [-1.20, 1.20].forEach((yPos) => {
+            const dirSign = yPos > 0 ? 1 : -1;
+
+            // [3] Nozzle Pilot (Pusat)
+            const pilotNozzle = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.11, 0.56, 16).rotateZ(Math.PI / 2),
+                matPilotNozzle
+            );
+            pilotNozzle.position.set(-1.02, yPos, 0);
+            registerClickable(pilotNozzle, 'pilot');
+            partGroups.pilot.add(pilotNozzle);
+
+            const pilotPipe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045, 0.045, 0.90, 12),
+                matPilotNozzle
+            );
+            pilotPipe.position.set(-1.28, yPos + dirSign * 0.46, 0.06);
+            registerClickable(pilotPipe, 'pilot');
+            partGroups.pilot.add(pilotPipe);
+
+            // [4] Swirler Premix Utama (Cincin Luar)
+            const premixRing = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.25, 0.29, 0.42, 20, 1, true).rotateZ(Math.PI / 2),
+                matPremixSwirler
+            );
+            premixRing.position.set(-1.12, yPos, 0);
+            registerClickable(premixRing, 'premix');
+            partGroups.premix.add(premixRing);
+
+            const premixPipe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.042, 0.042, 0.76, 10),
+                matPremixSwirler
+            );
+            premixPipe.position.set(-1.12, yPos + dirSign * 0.52, -0.14);
+            registerClickable(premixPipe, 'premix');
+            partGroups.premix.add(premixPipe);
+
+            // [5] Injektor Axial Hilir
+            const axialNozzle = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.06, 0.085, 0.48, 14),
+                matAxialInjector
+            );
+            axialNozzle.position.set(0.55, yPos + dirSign * 0.38, -0.04);
+            axialNozzle.rotation.z = dirSign * 0.42;
+            registerClickable(axialNozzle, 'axial');
+            partGroups.axial.add(axialNozzle);
+
+            const axialPipe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.038, 0.038, 0.85, 10).rotateZ(Math.PI / 2),
+                matAxialInjector
+            );
+            axialPipe.position.set(0.15, yPos + dirSign * 0.62, -0.04);
+            registerClickable(axialPipe, 'axial');
+            partGroups.axial.add(axialPipe);
+        });
+
+        // --- [6] LINER RUANG BAKAR ANNULAR ---
+        function createCutawayArcCylinder(rTop, rBot, length, radialSegments) {
             const geo = new THREE.CylinderGeometry(rTop, rBot, length, radialSegments, 1, true, Math.PI * 0.5, Math.PI);
             geo.rotateZ(Math.PI / 2);
             return geo;
         }
 
-        // Liner Ruang Bakar Luar & Dalam (bagian belakang yang terpotong rapi)
-        const linerOuterGeo = createCutawayArcCylinder(1.58, 1.52, 2.6, 32);
-        const linerOuter = new THREE.Mesh(linerOuterGeo, matCombustorLiner);
+        const linerOuter = new THREE.Mesh(createCutawayArcCylinder(1.58, 1.52, 2.6, 32), matCombustorLiner);
         linerOuter.position.x = 0.1;
-        turbineRoot.add(linerOuter);
+        registerClickable(linerOuter, 'combustor');
+        partGroups.combustor.add(linerOuter);
 
-        const linerInnerGeo = createCutawayArcCylinder(0.88, 0.88, 2.6, 32);
-        const linerInner = new THREE.Mesh(linerInnerGeo, matDarkSteel);
+        const linerInner = new THREE.Mesh(createCutawayArcCylinder(0.88, 0.88, 2.6, 32), matDarkSteel);
         linerInner.position.x = 0.1;
-        turbineRoot.add(linerInner);
+        registerClickable(linerInner, 'combustor');
+        partGroups.combustor.add(linerInner);
 
-        // Sistem Injektor Multi-Tahap (Atas dan Bawah): Pilot (Tengah), Premix Swirler (Sekeliling), Axial (Hilir)
-        [-1.22, 1.22].forEach((yPos) => {
-            const dirSign = yPos > 0 ? 1 : -1;
-            const injectorGroup = new THREE.Group();
-
-            // 1. SWIRLER PREMIX UTAMA (Cincin luar mengelilingi Pilot di kepala ruang bakar X = -1.1)
-            const premixRingGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.42, 20, 1, true);
-            premixRingGeo.rotateZ(Math.PI / 2);
-            const premixRing = new THREE.Mesh(premixRingGeo, matPremixPipe);
-            premixRing.position.set(-1.12, yPos, 0);
-            injectorGroup.add(premixRing);
-
-            // Pipa suplai Premix
-            const premixPipeVert = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 10), matPremixPipe);
-            premixPipeVert.position.set(-1.18, yPos + dirSign * 0.48, -0.14);
-            injectorGroup.add(premixPipeVert);
-
-            const premixPipeHoriz = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 10).rotateZ(Math.PI / 2), matPremixPipe);
-            premixPipeHoriz.position.set(-0.65, yPos + dirSign * 0.82, -0.14);
-            injectorGroup.add(premixPipeHoriz);
-
-            // 2. NOZZLE PILOT (Tepat di pusat swirler X = -1.02)
-            const pilotNozzleGeo = new THREE.CylinderGeometry(0.075, 0.11, 0.56, 16);
-            pilotNozzleGeo.rotateZ(Math.PI / 2);
-            const pilotNozzle = new THREE.Mesh(pilotNozzleGeo, matShinyChrome);
-            pilotNozzle.position.set(-1.02, yPos, 0);
-            injectorGroup.add(pilotNozzle);
-
-            // Pipa suplai Pilot (Kuning Emas)
-            const pilotPipeVert = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 12), matPilotPipe);
-            pilotPipeVert.position.set(-1.32, yPos + dirSign * 0.46, 0.06);
-            injectorGroup.add(pilotPipeVert);
-
-            const pilotPipeHoriz = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.45, 12).rotateZ(Math.PI / 2), matPilotPipe);
-            pilotPipeHoriz.position.set(-0.62, yPos + dirSign * 0.90, 0.06);
-            injectorGroup.add(pilotPipeHoriz);
-
-            // 3. INJEKTOR AXIAL / LATE LEAN INJECTION (Dipasang miring di dinding hilir ruang bakar X = 0.55)
-            const axialNozzleGeo = new THREE.CylinderGeometry(0.055, 0.08, 0.45, 14);
-            const axialNozzle = new THREE.Mesh(axialNozzleGeo, matAxialPipe);
-            axialNozzle.position.set(0.55, yPos + dirSign * 0.36, -0.05);
-            axialNozzle.rotation.z = dirSign * 0.42; // Miring mengarah ke hilir turbin
-            injectorGroup.add(axialNozzle);
-
-            // Pipa suplai Axial
-            const axialPipeHoriz = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.95, 10).rotateZ(Math.PI / 2), matAxialPipe);
-            axialPipeHoriz.position.set(0.15, yPos + dirSign * 0.65, -0.05);
-            injectorGroup.add(axialPipeHoriz);
-
-            turbineRoot.add(injectorGroup);
-        });
-
-        // --- D. TURBIN GAS PANAS MULTI-TINGKAT (X: 1.8 s/d 3.7) ---
+        // --- [7] TURBIN GAS PANAS MULTI-TINGKAT ---
         const turbineStages = 3;
         for (let t = 0; t < turbineStages; t++) {
             const xPos = 1.9 + t * 0.72;
             const progress = t / (turbineStages - 1);
-            // Diameter bilah turbin membesar seiring ekspansi gas panas
             const outerRadius = 1.48 + progress * 0.42;
             const hubRadius = 0.78 - progress * 0.08;
 
-            // Rotor Disk Turbin
-            const tDiskGeo = new THREE.CylinderGeometry(hubRadius, hubRadius, 0.28, 28);
-            tDiskGeo.rotateZ(Math.PI / 2);
-            const tDisk = new THREE.Mesh(tDiskGeo, matDarkSteel);
+            const tDisk = new THREE.Mesh(
+                new THREE.CylinderGeometry(hubRadius, hubRadius, 0.28, 26).rotateZ(Math.PI / 2),
+                matDarkSteel
+            );
             tDisk.position.x = xPos;
-            rotatingAssembly.add(tDisk);
+            registerClickable(tDisk, 'turbine');
+            turbineRotorSpin.add(tDisk);
 
-            // Bilah Turbin (Berputar)
-            const tBladeCount = 22 + t * 2;
+            const tBladeCount = 20 + t * 2;
             const tBladeLen = outerRadius - hubRadius;
             const tBladeGeo = new THREE.BoxGeometry(0.08, tBladeLen, 0.22);
             for (let b = 0; b < tBladeCount; b++) {
@@ -814,761 +797,723 @@
                 blade.position.set(xPos, Math.cos(angle) * rMid, Math.sin(angle) * rMid);
                 blade.rotation.x = angle;
                 blade.rotation.y = -0.5;
-                rotatingAssembly.add(blade);
+                registerClickable(blade, 'turbine');
+                turbineRotorSpin.add(blade);
             }
         }
 
-        // --- E. CASING LUAR CUTAWAY (POTONGAN MELINTANG 180°) ---
-        const casingGroup = new THREE.Group();
-        turbineRoot.add(casingGroup);
-
-        // Profil luar turbin menggunakan LatheGeometry setengah lingkaran (phiStart = PI/2, phiLength = PI)
-        const casingPoints = [
-            new THREE.Vector2(2.35, -6.5), // Bibir Saluran Masuk
-            new THREE.Vector2(1.90, -5.2), // Leher Intake
-            new THREE.Vector2(1.85, -4.7), // Awal Kompresor
-            new THREE.Vector2(1.45, -2.0), // Akhir Kompresor
-            new THREE.Vector2(1.95, -1.2), // Ekspansi Ruang Bakar
-            new THREE.Vector2(1.95,  1.4), // Akhir Ruang Bakar
-            new THREE.Vector2(1.60,  1.8), // Leher Turbin
-            new THREE.Vector2(2.05,  3.7), // Akhir Turbin
-            new THREE.Vector2(2.45,  5.6), // Diffuser Saluran Buang
+        // --- [8] SALURAN BUANG & GENERATOR LISTRIK ---
+        const exhaustDiffuserPoints = [
+            new THREE.Vector2(2.05, 3.7),
+            new THREE.Vector2(2.45, 5.6)
         ];
+        const exhaustDiffuserGeo = new THREE.LatheGeometry(exhaustDiffuserPoints, 36, Math.PI * 0.5, Math.PI);
+        exhaustDiffuserGeo.rotateZ(-Math.PI / 2);
+        const exhaustDiffuser = new THREE.Mesh(exhaustDiffuserGeo, matDarkSteel);
+        registerClickable(exhaustDiffuser, 'exhaust');
+        partGroups.exhaust.add(exhaustDiffuser);
 
-        const outerShellGeo = new THREE.LatheGeometry(casingPoints, 40, Math.PI * 0.5, Math.PI);
-        outerShellGeo.rotateZ(-Math.PI / 2);
-        const outerShell = new THREE.Mesh(outerShellGeo, matOuterCasing);
-        casingGroup.add(outerShell);
-
-        // Kerucut Exhaust Dalam (Exhaust Cone)
-        const exhaustConeGeo = createCutawayArcCylinder(0.65, 1.15, 1.8, 28);
-        const exhaustCone = new THREE.Mesh(exhaustConeGeo, matDarkSteel);
+        const exhaustCone = new THREE.Mesh(createCutawayArcCylinder(0.65, 1.15, 1.8, 28), matDarkSteel);
         exhaustCone.position.x = 4.7;
-        casingGroup.add(exhaustCone);
+        registerClickable(exhaustCone, 'exhaust');
+        partGroups.exhaust.add(exhaustCone);
 
-        // Garis Potongan Tepi Casing (Highlight Merah/Oranye agar cutaway terlihat tegas seperti diagram teknik)
-        const cutRimMat = matCutawayWall;
-        [-1, 1].forEach(side => {
-            const rimBox = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.12, 0.14), cutRimMat);
-            rimBox.position.set(-0.4, side * 1.92, 0);
-            casingGroup.add(rimBox);
-        });
-
-        // Kaki Penyangga (Industrial Pedestal)
-        [-3.8, 2.8].forEach(xPed => {
-            const standGeo = new THREE.BoxGeometry(0.7, 1.4, 2.4);
-            const stand = new THREE.Mesh(standGeo, matDarkSteel);
-            stand.position.set(xPed, -2.35, -0.3);
-            turbineRoot.add(stand);
-
-            const basePlate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.2, 3.0), matShinyChrome);
-            basePlate.position.set(xPed, -3.0, -0.3);
-            turbineRoot.add(basePlate);
-        });
-
-        // --- F. GENERATOR LISTRIK (KANAN: X: 6.4 s/d 9.4) ---
         const genGroup = new THREE.Group();
-        genGroup.position.set(7.8, 0, 0);
-        turbineRoot.add(genGroup);
+        genGroup.position.set(7.6, 0, 0);
+        partGroups.exhaust.add(genGroup);
 
-        // Kopling Poros
-        const coupling = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 24).rotateZ(Math.PI/2), matShinyChrome);
-        coupling.position.x = -1.7;
+        const coupling = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.55, 0.55, 0.5, 24).rotateZ(Math.PI / 2),
+            matShinyChrome
+        );
+        coupling.position.x = -1.6;
+        registerClickable(coupling, 'exhaust');
         genGroup.add(coupling);
 
-        // Badan Utama Generator (Stator Housing)
-        const genBody = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 2.6, 32).rotateZ(Math.PI/2), matDarkSteel);
+        const genBody = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.32, 1.32, 2.5, 32).rotateZ(Math.PI / 2),
+            matGenerator
+        );
+        registerClickable(genBody, 'exhaust');
         genGroup.add(genBody);
 
-        // Sirip Pendingin Generator
-        for (let f = -1.0; f <= 1.0; f += 0.25) {
-            const fin = new THREE.Mesh(new THREE.CylinderGeometry(1.44, 1.44, 0.06, 32).rotateZ(Math.PI/2), matShinyChrome);
+        for (let f = -0.95; f <= 0.95; f += 0.24) {
+            const fin = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.42, 1.42, 0.05, 28).rotateZ(Math.PI / 2),
+                matShinyChrome
+            );
             fin.position.x = f;
             genGroup.add(fin);
         }
 
-        // Kotak Terminal Listrik di Atas Generator
-        const terminalBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), matDarkSteel);
-        terminalBox.position.set(0, 1.5, 0);
-        genGroup.add(terminalBox);
-
-        // Dudukan Generator
-        const genBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.7, 2.4), matDarkSteel);
-        genBase.position.set(0, -2.2, 0);
+        const genBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.65, 2.3), matDarkSteel);
+        genBase.position.set(0, -2.15, 0);
+        registerClickable(genBase, 'exhaust');
         genGroup.add(genBase);
 
-        // ==========================================
-        // 6. SISTEM PARTIKEL ALIRAN UDARA, BAHAN BAKAR & API
-        // ==========================================
-        // Membuat tekstur lingkaran bercahaya secara prosedural (tanpa URL eksternal)
+        // --- CASING LUAR CUTAWAY (TERANGKAT SAAT EXPLODE) ---
+        const mainCasingPoints = [
+            new THREE.Vector2(1.85, -4.85),
+            new THREE.Vector2(1.45, -2.0),
+            new THREE.Vector2(1.95, -1.2),
+            new THREE.Vector2(1.95, 1.4),
+            new THREE.Vector2(1.60, 1.8),
+            new THREE.Vector2(2.05, 3.7)
+        ];
+        const outerShellGeo = new THREE.LatheGeometry(mainCasingPoints, 36, Math.PI * 0.5, Math.PI);
+        outerShellGeo.rotateZ(-Math.PI / 2);
+        const outerShell = new THREE.Mesh(outerShellGeo, matOuterCasing);
+        partGroups.casing.add(outerShell);
+
+        [-1, 1].forEach(side => {
+            const rimBox = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.11, 0.13), matCutawayRim);
+            rimBox.position.set(-0.55, side * 1.92, 0);
+            partGroups.casing.add(rimBox);
+        });
+
+        // =====================================================================
+        // 6. INDIKATOR ARAH ALIRAN 3D ("ARAH ALIRAN" ARROWS)
+        // =====================================================================
+        const flowArrowsGroup = new THREE.Group();
+        scene.add(flowArrowsGroup);
+
+        function create3DArrow(length, colorHex, pos, rotZ = 0, rotY = 0) {
+            const arrow = new THREE.Group();
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            const shaftLen = length * 0.65;
+            const headLen = length * 0.35;
+
+            const shaft = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045, 0.045, shaftLen, 10).rotateZ(-Math.PI / 2),
+                mat
+            );
+            shaft.position.x = -headLen * 0.5;
+            arrow.add(shaft);
+
+            const head = new THREE.Mesh(
+                new THREE.ConeGeometry(0.13, headLen, 12).rotateZ(-Math.PI / 2),
+                mat
+            );
+            head.position.x = shaftLen * 0.5;
+            arrow.add(head);
+
+            arrow.position.copy(pos);
+            arrow.rotation.z = rotZ;
+            arrow.rotation.y = rotY;
+            return arrow;
+        }
+
+        // Panah aliran udara dingin masuk (kiri)
+        const intakeArrows = [
+            create3DArrow(1.2, 0x3b82f6, new THREE.Vector3(-7.4, 0.9, 0.3)),
+            create3DArrow(1.2, 0x3b82f6, new THREE.Vector3(-7.4, -0.9, 0.3))
+        ];
+        intakeArrows.forEach(a => flowArrowsGroup.add(a));
+
+        // Panah aliran kompresi
+        const compArrows = [
+            create3DArrow(1.0, 0x38bdf8, new THREE.Vector3(-3.3, 1.35, 0.45)),
+            create3DArrow(1.0, 0x38bdf8, new THREE.Vector3(-3.3, -1.35, 0.45))
+        ];
+        compArrows.forEach(a => flowArrowsGroup.add(a));
+
+        // Panah injeksi bahan bakar (Pilot, Premix, Axial)
+        const arrowPilotTop = create3DArrow(0.85, 0xfacc15, new THREE.Vector3(-0.65, 1.2, 0.35));
+        const arrowPremixTop = create3DArrow(0.95, 0x818cf8, new THREE.Vector3(-0.35, 1.0, 0.42));
+        const arrowAxialTop = create3DArrow(0.85, 0xfb923c, new THREE.Vector3(0.75, 1.35, 0.35), -0.35);
+        flowArrowsGroup.add(arrowPilotTop, arrowPremixTop, arrowAxialTop);
+
+        // Panah gas panas ekspansi turbin & buang
+        const turbineArrows = [
+            create3DArrow(1.2, 0xf43f5e, new THREE.Vector3(2.8, 1.3, 0.45)),
+            create3DArrow(1.2, 0xf43f5e, new THREE.Vector3(2.8, -1.3, 0.45)),
+            create3DArrow(1.3, 0xef4444, new THREE.Vector3(5.2, 1.1, 0.35)),
+            create3DArrow(1.3, 0xef4444, new THREE.Vector3(5.2, -1.1, 0.35))
+        ];
+        turbineArrows.forEach(a => flowArrowsGroup.add(a));
+
+        // =====================================================================
+        // 7. SISTEM PARTIKEL ALIRAN FLUIDA & NYALA API RUANG BAKAR
+        // =====================================================================
         function createGlowTexture() {
             const canvas = document.createElement('canvas');
             canvas.width = 64;
             canvas.height = 64;
             const ctx = canvas.getContext('2d');
             const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-            grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.8)');
-            grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.2)');
-            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            grad.addColorStop(0, 'rgba(255,255,255,1)');
+            grad.addColorStop(0.4, 'rgba(255,255,255,0.75)');
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, 64, 64);
             return new THREE.CanvasTexture(canvas);
         }
 
-        const glowTexture = createGlowTexture();
-
-        // Sistem Partikel Utama (Aliran Udara -> Kompresi -> Pembakaran -> Turbin -> Buang)
-        const PARTICLE_COUNT = 1900;
+        const PARTICLE_COUNT = 1600;
         const pPositions = new Float32Array(PARTICLE_COUNT * 3);
         const pColors = new Float32Array(PARTICLE_COUNT * 3);
-        const pData = []; // Menyimpan metadata tiap partikel
+        const pData = [];
 
         for (let i = 0; i < PARTICLE_COUNT; i++) {
-            const x = -7.2 + Math.random() * 13.0;
-            const angle = Math.random() * Math.PI * 2;
-            const radiusNorm = 0.15 + Math.random() * 0.82;
-            const randRole = Math.random();
+            const rRole = Math.random();
             let role = 'air';
-            if (randRole < 0.08) role = 'pilot';
-            else if (randRole < 0.22) role = 'premix';
-            else if (randRole < 0.32) role = 'axial';
+            if (rRole < 0.09) role = 'pilot';
+            else if (rRole < 0.24) role = 'premix';
+            else if (rRole < 0.34) role = 'axial';
 
             pData.push({
-                x: role === 'axial' ? (0.55 + Math.random() * 1.1) : (role !== 'air' ? (-1.05 + Math.random() * 2.1) : x),
-                angle: angle,
-                radiusNorm: radiusNorm,
+                x: -7.2 + Math.random() * 13.0,
+                angle: Math.random() * Math.PI * 2,
+                radiusNorm: 0.15 + Math.random() * 0.82,
                 speedOffset: 0.8 + Math.random() * 0.45,
-                swirlOffset: (Math.random() - 0.5) * 2,
                 role: role
             });
-
-            pPositions[i * 3] = pData[i].x;
-            pPositions[i * 3 + 1] = 0;
-            pPositions[i * 3 + 2] = 0;
         }
 
         const particleGeo = new THREE.BufferGeometry();
         particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
         particleGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
 
-        const particleMat = new THREE.PointsMaterial({
+        const flowParticles = new THREE.Points(particleGeo, new THREE.PointsMaterial({
             size: 0.25,
-            map: glowTexture,
+            map: createGlowTexture(),
             vertexColors: true,
             transparent: true,
             opacity: 0.9,
             blending: THREE.AdditiveBlending,
             depthWrite: false
-        });
-
-        const flowParticles = new THREE.Points(particleGeo, particleMat);
+        }));
         turbineRoot.add(flowParticles);
 
-        // Inti Lidah Api Bercahaya Multi-Zona di Ruang Bakar (Pilot Core, Premix Zone, Axial Downstream Jet)
-        const pilotFlameMeshes = [];
-        const premixFlameMeshes = [];
-        const axialFlameMeshes = [];
-
-        const pilotGeo = new THREE.SphereGeometry(0.28, 16, 16);
-        pilotGeo.scale(2.4, 0.75, 0.8);
-
-        const premixGeo = new THREE.SphereGeometry(0.44, 18, 18);
-        premixGeo.scale(2.9, 0.95, 0.95);
-
-        const axialGeo = new THREE.SphereGeometry(0.26, 14, 14);
-        axialGeo.scale(2.1, 0.75, 0.8);
+        // Inti Lidah Api Bercahaya (Pilot, Premix, Axial)
+        const pilotFlames = [];
+        const premixFlames = [];
+        const axialFlames = [];
 
         [-1.18, 1.18].forEach(yPos => {
             const dirSign = yPos > 0 ? 1 : -1;
 
-            // 1. Inti Api Pilot (Tengah Kepala Ruang Bakar)
-            const pilotMat = new THREE.MeshBasicMaterial({
-                color: 0xff8800,
-                transparent: true,
-                opacity: 0.8,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
-            const pilotMesh = new THREE.Mesh(pilotGeo, pilotMat);
-            pilotMesh.position.set(-0.25, yPos, 0.12);
-            turbineRoot.add(pilotMesh);
-            pilotFlameMeshes.push(pilotMesh);
+            const pMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.28, 14, 14).scale(2.3, 0.75, 0.8),
+                new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            pMesh.position.set(-0.25, yPos, 0.12);
+            turbineRoot.add(pMesh);
+            pilotFlames.push(pMesh);
 
-            // 2. Zona Nyala Premix DLN (Lebar & Merata)
-            const premixMat = new THREE.MeshBasicMaterial({
-                color: 0x6366f1,
-                transparent: true,
-                opacity: 0.65,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
-            const premixMesh = new THREE.Mesh(premixGeo, premixMat);
-            premixMesh.position.set(0.15, yPos, 0.08);
-            turbineRoot.add(premixMesh);
-            premixFlameMeshes.push(premixMesh);
+            const mMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.44, 16, 16).scale(2.8, 0.95, 0.95),
+                new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            mMesh.position.set(0.15, yPos, 0.08);
+            turbineRoot.add(mMesh);
+            premixFlames.push(mMesh);
 
-            // 3. Semburan Api Sekunder Axial (Hilir Ruang Bakar X = 0.95)
-            const axialMat = new THREE.MeshBasicMaterial({
-                color: 0xff5500,
-                transparent: true,
-                opacity: 0.0,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
-            const axialMesh = new THREE.Mesh(axialGeo, axialMat);
-            axialMesh.position.set(0.95, yPos + dirSign * 0.08, 0.12);
-            axialMesh.rotation.z = -dirSign * 0.25;
-            turbineRoot.add(axialMesh);
-            axialFlameMeshes.push(axialMesh);
+            const aMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.26, 14, 14).scale(2.1, 0.75, 0.8),
+                new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            aMesh.position.set(0.95, yPos + dirSign * 0.08, 0.12);
+            aMesh.rotation.z = -dirSign * 0.25;
+            turbineRoot.add(aMesh);
+            axialFlames.push(aMesh);
         });
 
-        // ==========================================
-        // 7. LABEL 3D MENGAMBANG (FLOATING LABELS)
-        // ==========================================
+        // =====================================================================
+        // 8. LABEL 3D BERNOMOR (1–8) YANG MENGIKUTI BONGKAR PASANG
+        // =====================================================================
         const labelsContainer = document.getElementById('labels-container');
-        const labelDefinitions = [
-            { text: "SALURAN MASUK UDARA", pos: new THREE.Vector3(-6.2, 2.35, 0), color: "border-blue-400 text-blue-200", stage: "intake" },
-            { text: "KOMPRESOR AKSIAL", pos: new THREE.Vector3(-3.3, 2.05, 0), color: "border-cyan-400 text-cyan-200", stage: "compressor" },
-            { text: "NOZZLE PILOT & PREMIX", pos: new THREE.Vector3(-1.25, 2.45, 0), color: "border-indigo-400 text-indigo-200", stage: "combustor" },
-            { text: "INJEKTOR AXIAL (HILIR)", pos: new THREE.Vector3(0.55, 2.25, 0), color: "border-orange-500 text-orange-200", stage: "combustor" },
-            { text: "BILAH TURBIN GAS", pos: new THREE.Vector3(2.7, 2.25, 0), color: "border-red-400 text-red-200", stage: "turbine" },
-            { text: "SALURAN BUANG", pos: new THREE.Vector3(4.9, 2.55, 0), color: "border-rose-400 text-rose-200", stage: "exhaust" },
-            { text: "GENERATOR LISTRIK", pos: new THREE.Vector3(7.8, 2.25, 0), color: "border-emerald-400 text-emerald-200", stage: "exhaust" }
-        ];
-
-        const labelElements = labelDefinitions.map(def => {
+        const labelItems = COMPONENTS.map(comp => {
             const el = document.createElement('div');
-            el.className = `label-3d flex flex-col items-center`;
+            el.className = 'label-3d flex flex-col items-center';
             el.innerHTML = `
-                <div class="px-2 py-0.5 rounded bg-slate-900/85 border ${def.color} text-[10px] font-bold tracking-wider whitespace-nowrap shadow-lg">
-                    ${def.text}
+                <div class="px-2 py-0.5 rounded-md bg-slate-950/90 border text-[10px] font-bold tracking-wide whitespace-nowrap shadow-lg flex items-center gap-1.5" style="border-color: ${comp.colorHex};">
+                    <span class="w-4 h-4 rounded text-[9px] font-mono-tech flex items-center justify-center text-white" style="background-color: ${comp.colorHex};">${comp.num}</span>
+                    <span class="text-slate-100">${comp.shortName}</span>
                 </div>
-                <div class="w-px h-4 bg-slate-400/70"></div>
-                <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
+                <div class="w-px h-3.5" style="background-color: ${comp.colorHex};"></div>
+                <div class="w-1.5 h-1.5 rounded-full" style="background-color: ${comp.colorHex};"></div>
             `;
             labelsContainer.appendChild(el);
-            return { el, pos: def.pos };
+            return { comp, el };
         });
 
-        function update3DLabels() {
-            if (!state.showLabels) return;
-            const widthHalf = window.innerWidth / 2;
-            const heightHalf = window.innerHeight / 2;
-
-            labelElements.forEach(item => {
-                const projected = item.pos.clone().project(camera);
-                // Sembunyikan jika berada di belakang kamera
-                if (projected.z > 1) {
-                    item.el.style.opacity = '0';
-                } else {
-                    const x = (projected.x * widthHalf) + widthHalf;
-                    const y = -(projected.y * heightHalf) + heightHalf;
-                    item.el.style.left = `${x}px`;
-                    item.el.style.top = `${y}px`;
-                    item.el.style.opacity = '1';
-                }
-            });
-        }
-
-        // ==========================================
-        // 8. STATE SIMULASI & KONTROL INTERAKTIF
-        // ==========================================
+        // =====================================================================
+        // 9. STATE APLIKASI & INTERAKSI UI
+        // =====================================================================
         const state = {
             isPlaying: true,
-            throttle: 0.65,        // 0.10 - 1.00
-            fuelModeSetting: 'auto', // 'auto' | 'pilot' | 'premix' | 'axial'
-            activeFuelMode: 'premix',
-            splits: { pilot: 0.10, premix: 0.90, axial: 0.0 },
-            cutawayMode: 0,        // 0: Cutaway 180°, 1: X-Ray Transparan, 2: Casing Terbuka Penuh
+            speed: 0.65,
+            explode: 0.0,
+            scenario: 'premix',
+            selectedCompId: 'premix',
+            casingMode: 0, // 0: Potongan 180°, 1: X-Ray Transparan, 2: Sembunyikan
+            showArrows: true,
             showLabels: true,
-            targetCamPos: new THREE.Vector3(0.5, 4.8, 14.5),
-            targetLookAt: new THREE.Vector3(0.5, 0, 0),
-            isCameraTransitioning: false
+            targetCamPos: DEFAULT_CAM_POS.clone(),
+            targetLookAt: DEFAULT_LOOK_AT.clone(),
+            isCamMoving: false
         };
 
-        // Elemen UI
-        const throttleSlider = document.getElementById('throttle-slider');
-        const throttleLabel = document.getElementById('throttle-label');
-        const valRpm = document.getElementById('val-rpm');
-        const valTemp = document.getElementById('val-temp');
-        const valNox = document.getElementById('val-nox');
-        const valPower = document.getElementById('val-power');
-
-        function resolveFuelModeAndSplits() {
-            let mode = state.fuelModeSetting;
-            if (mode === 'auto') {
-                if (state.throttle <= 0.35) mode = 'pilot';
-                else if (state.throttle <= 0.75) mode = 'premix';
-                else mode = 'axial';
-            }
-            state.activeFuelMode = mode;
-
-            // Tentukan persentase distribusi bahan bakar per injektor
-            if (mode === 'pilot') {
-                state.splits = { pilot: 1.0, premix: 0.0, axial: 0.0 };
-            } else if (mode === 'premix') {
-                state.splits = { pilot: 0.10, premix: 0.90, axial: 0.0 };
-            } else if (mode === 'axial') {
-                state.splits = { pilot: 0.05, premix: 0.70, axial: 0.25 };
-            }
-        }
-
-        function updateTelemetryUI() {
-            resolveFuelModeAndSplits();
-
-            const t = state.throttle;
-            const pct = Math.round(t * 100);
-            const mode = state.activeFuelMode;
-            const info = FUEL_MODES_INFO[mode];
-
-            // Update Throttle Badge
-            const modeLabelMap = { pilot: 'Mode Pilot', premix: 'Mode Premix', axial: 'Mode Axial' };
-            throttleLabel.textContent = `${pct}% (${modeLabelMap[mode]})`;
-
-            // Update Distribusi Bahan Bakar UI
-            const pPct = Math.round(state.splits.pilot * 100);
-            const mPct = Math.round(state.splits.premix * 100);
-            const aPct = Math.round(state.splits.axial * 100);
-
-            document.getElementById('split-pilot-val').textContent = `${pPct}%`;
-            document.getElementById('split-pilot-bar').style.width = `${pPct}%`;
-            document.getElementById('split-premix-val').textContent = `${mPct}%`;
-            document.getElementById('split-premix-bar').style.width = `${mPct}%`;
-            document.getElementById('split-axial-val').textContent = `${aPct}%`;
-            document.getElementById('split-axial-bar').style.width = `${aPct}%`;
-
-            // Update Status & Penjelasan Karakteristik Mode Aktif
-            const statusEl = document.getElementById('active-mode-status');
-            statusEl.textContent = info.statusText;
-            statusEl.className = `text-[10px] font-mono-tech px-2 py-0.5 rounded-full border ${info.badgeClass}`;
-
-            const insightBadge = document.getElementById('mode-insight-badge');
-            insightBadge.textContent = info.badge;
-            insightBadge.className = `text-[10px] font-mono-tech font-bold px-1.5 py-0.5 rounded border ${info.badgeClass}`;
-            document.getElementById('mode-insight-desc').textContent = info.desc;
-
-            // Highlight pipa bahan bakar 3D sesuai mode aktif
-            matPilotPipe.emissiveIntensity = state.splits.pilot > 0 ? 0.75 : 0.05;
-            matPremixPipe.emissiveIntensity = state.splits.premix > 0 ? 0.85 : 0.05;
-            matAxialPipe.emissiveIntensity = state.splits.axial > 0 ? 0.95 : 0.05;
-
-            // Kalkulasi parameter termodinamika & emisi NOx realistis
-            const rpm = Math.round(3200 + t * 8300);
-            const temp = Math.round(540 + t * 940);
-            const power = (Math.max(0, (t - 0.08) * 64.5)).toFixed(1);
-
-            // Emisi NOx: tinggi di mode Pilot (~65-85 ppm), turun drastis di Premix (~12-18 ppm), tetap rendah di Axial (~16-24 ppm)
-            let nox = 15;
-            if (mode === 'pilot') {
-                nox = Math.round(58 + t * 35);
-                valNox.className = "font-mono-tech font-bold text-amber-400 text-sm sm:text-base";
-            } else if (mode === 'premix') {
-                nox = Math.round(11 + t * 9);
-                valNox.className = "font-mono-tech font-bold text-indigo-400 text-sm sm:text-base";
-            } else {
-                nox = Math.round(14 + t * 11);
-                valNox.className = "font-mono-tech font-bold text-cyan-400 text-sm sm:text-base";
-            }
-
-            valRpm.textContent = rpm.toLocaleString('id-ID');
-            valTemp.textContent = temp.toLocaleString('id-ID');
-            valNox.textContent = nox;
-            valPower.textContent = power;
-        }
-
-        throttleSlider.addEventListener('input', (e) => {
-            state.throttle = parseInt(e.target.value, 10) / 100;
-            updateTelemetryUI();
-        });
-
-        // Tombol Pemilih Mode Bahan Bakar (Auto, Pilot, Premix, Axial)
-        const fmodeButtons = document.querySelectorAll('.fmode-btn');
-        fmodeButtons.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const chosen = btn.getAttribute('data-fmode');
-                state.fuelModeSetting = chosen;
-
-                // Otomatis sesuaikan slider beban ke rentang ideal jika pengguna memilih mode manual untuk demonstrasi
-                if (chosen === 'pilot' && state.throttle > 0.35) {
-                    state.throttle = 0.25;
-                    throttleSlider.value = 25;
-                } else if (chosen === 'premix' && (state.throttle <= 0.35 || state.throttle > 0.75)) {
-                    state.throttle = 0.60;
-                    throttleSlider.value = 60;
-                } else if (chosen === 'axial' && state.throttle <= 0.75) {
-                    state.throttle = 0.92;
-                    throttleSlider.value = 92;
-                }
-
-                // Update gaya tombol aktif
-                fmodeButtons.forEach(b => {
-                    b.classList.remove('bg-cyan-500/20', 'border-cyan-400', 'text-white', 'font-semibold');
-                    b.classList.add('bg-slate-800/70', 'border-slate-700', 'text-slate-300', 'font-medium');
-                });
-                btn.classList.remove('bg-slate-800/70', 'border-slate-700', 'text-slate-300', 'font-medium');
-                btn.classList.add('bg-cyan-500/20', 'border-cyan-400', 'text-white', 'font-semibold');
-
-                updateTelemetryUI();
+        // Bangun Daftar Komponen Bernomor di Sidebar Kiri
+        const compListEl = document.getElementById('component-list');
+        function renderComponentList() {
+            compListEl.innerHTML = '';
+            COMPONENTS.forEach(comp => {
+                const isSelected = comp.id === state.selectedCompId;
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition flex items-center gap-2 border ${
+                    isSelected
+                        ? 'bg-slate-800 border-cyan-400 text-white font-semibold'
+                        : 'bg-slate-950/60 hover:bg-slate-800/80 border-slate-800 text-slate-300'
+                }`;
+                btn.innerHTML = `
+                    <span class="w-5 h-5 rounded font-mono-tech font-bold text-[11px] flex items-center justify-center text-white shrink-0" style="background-color: ${comp.colorHex};">${comp.num}</span>
+                    <span class="truncate flex-1">${comp.name}</span>
+                `;
+                btn.addEventListener('click', () => selectComponent(comp.id, true));
+                compListEl.appendChild(btn);
             });
-        });
+        }
 
-        // Tombol Play / Pause
-        const btnPlayPause = document.getElementById('btn-play-pause');
-        const playIcon = document.getElementById('play-icon');
-        const playText = document.getElementById('play-text');
+        function selectComponent(compId, moveCamera = true) {
+            const comp = COMPONENTS.find(c => c.id === compId);
+            if (!comp) return;
+            state.selectedCompId = compId;
+            renderComponentList();
 
-        btnPlayPause.addEventListener('click', () => {
+            // Update Kartu Belajar Komponen
+            const card = document.getElementById('component-learning-card');
+            card.style.borderLeftColor = comp.colorHex;
+            const numBadge = document.getElementById('learn-num-badge');
+            numBadge.style.backgroundColor = comp.colorHex;
+            numBadge.textContent = comp.num;
+
+            document.getElementById('learn-title').textContent = comp.name;
+            document.getElementById('learn-func').textContent = comp.func;
+            document.getElementById('learn-work').textContent = comp.work;
+            document.getElementById('learn-mat').textContent = comp.mat;
+            document.getElementById('learn-fault').textContent = comp.fault;
+
+            // Sorot ringan pada grup komponen terpilih
+            Object.entries(partGroups).forEach(([key, group]) => {
+                group.traverse(child => {
+                    if (child.isMesh && child.material && child.material.emissiveIntensity !== undefined) {
+                        if (key === compId) {
+                            child.material.emissiveIntensity = 0.65;
+                        } else if (key !== 'casing') {
+                            child.material.emissiveIntensity = 0.25;
+                        }
+                    }
+                });
+            });
+
+            if (moveCamera) {
+                const offset = comp.explodeOffset.clone().multiplyScalar(state.explode);
+                state.targetCamPos.set(comp.camPos.x + offset.x, comp.camPos.y + offset.y, comp.camPos.z);
+                state.targetLookAt.set(comp.lookAt.x + offset.x, comp.lookAt.y + offset.y, comp.lookAt.z);
+                state.isCamMoving = true;
+            }
+        }
+
+        function applyExplodePositions() {
+            const f = state.explode;
+            COMPONENTS.forEach(comp => {
+                const grp = partGroups[comp.id];
+                if (grp) {
+                    grp.position.copy(comp.explodeOffset).multiplyScalar(f);
+                }
+            });
+            // Casing terangkat ke atas saat dibongkar
+            partGroups.casing.position.set(0, f * 2.4, -f * 0.8);
+            // Sembunyikan partikel aliran saat komponen dibongkar jauh (>30%) agar struktur dalam terlihat bersih
+            flowParticles.visible = f < 0.35;
+        }
+
+        function updateScenarioAndStatusUI() {
+            const scen = SCENARIOS[state.scenario];
+            if (!scen) return;
+
+            const badge = document.getElementById('scenario-badge');
+            badge.textContent = scen.badge;
+            badge.className = `text-[10px] font-mono-tech px-2 py-0.5 rounded border ${scen.badgeClass}`;
+
+            document.getElementById('scen-what').textContent = scen.what;
+            document.getElementById('scen-cause').textContent = scen.cause;
+            document.getElementById('scen-sign').textContent = scen.sign;
+
+            // Status sederhana
+            const speedPct = Math.round(state.speed * 100);
+            document.getElementById('speed-val-text').textContent = `${speedPct}%`;
+            document.getElementById('status-rpm').textContent = state.scenario === 'fault_surge'
+                ? 'Berfluktuasi'
+                : (speedPct < 40 ? 'Rendah (Start)' : (speedPct > 78 ? 'Maksimum' : 'Stabil Tinggi'));
+            document.getElementById('status-flame').textContent = scen.flameText;
+            const noxEl = document.getElementById('status-nox');
+            noxEl.textContent = scen.noxText;
+            noxEl.className = `font-mono-tech font-bold ${scen.noxClass}`;
+            document.getElementById('live-summary-text').textContent = scen.summary;
+
+            // Atur visibilitas panah bahan bakar sesuai skenario
+            arrowPilotTop.visible = state.showArrows && (state.scenario === 'pilot' || state.scenario === 'premix' || state.scenario === 'fault_clog');
+            arrowPremixTop.visible = state.showArrows && (state.scenario !== 'pilot');
+            arrowAxialTop.visible = state.showArrows && (state.scenario === 'axial');
+        }
+
+        // Event Listeners Kontrol Kiri
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
             state.isPlaying = !state.isPlaying;
-            playIcon.textContent = state.isPlaying ? '⏸' : '▶️';
-            playText.textContent = state.isPlaying ? 'Jeda' : 'Lanjut';
+            document.getElementById('play-icon').textContent = state.isPlaying ? '⏸' : '▶️';
+            document.getElementById('play-text').textContent = state.isPlaying ? 'Jeda' : 'Lanjut';
         });
 
-        // Tombol Mode Cutaway Casing
-        const btnCutaway = document.getElementById('btn-cutaway');
-        const cutawayText = document.getElementById('cutaway-text');
+        document.getElementById('speed-slider').addEventListener('input', (e) => {
+            state.speed = parseInt(e.target.value, 10) / 100;
+            updateScenarioAndStatusUI();
+        });
 
-        btnCutaway.addEventListener('click', () => {
-            state.cutawayMode = (state.cutawayMode + 1) % 3;
-            if (state.cutawayMode === 0) {
-                casingGroup.visible = true;
+        document.getElementById('explode-slider').addEventListener('input', (e) => {
+            state.explode = parseInt(e.target.value, 10) / 100;
+            document.getElementById('explode-val-text').textContent = `${e.target.value}%`;
+            applyExplodePositions();
+        });
+
+        document.getElementById('scenario-select').addEventListener('change', (e) => {
+            state.scenario = e.target.value;
+            if (state.scenario === 'pilot' && state.speed > 0.35) {
+                state.speed = 0.28;
+                document.getElementById('speed-slider').value = 28;
+            } else if (state.scenario === 'axial' && state.speed < 0.78) {
+                state.speed = 0.90;
+                document.getElementById('speed-slider').value = 90;
+            }
+            updateScenarioAndStatusUI();
+        });
+
+        document.getElementById('btn-casing').addEventListener('click', () => {
+            state.casingMode = (state.casingMode + 1) % 3;
+            const btn = document.getElementById('btn-casing');
+            if (state.casingMode === 0) {
+                partGroups.casing.visible = true;
                 matOuterCasing.opacity = 1.0;
-                cutawayText.textContent = "Potongan 180°";
-            } else if (state.cutawayMode === 1) {
-                casingGroup.visible = true;
-                matOuterCasing.opacity = 0.28;
-                cutawayText.textContent = "Mode X-Ray";
+                btn.textContent = '✂️ Potong 180°';
+            } else if (state.casingMode === 1) {
+                partGroups.casing.visible = true;
+                matOuterCasing.opacity = 0.25;
+                btn.textContent = '👁️ X-Ray';
             } else {
-                casingGroup.visible = false;
-                cutawayText.textContent = "Tanpa Casing";
+                partGroups.casing.visible = false;
+                btn.textContent = '🚫 Tanpa Casing';
             }
         });
 
-        // Tombol Toggle Label 3D
-        const btnLabels = document.getElementById('btn-labels');
-        btnLabels.addEventListener('click', () => {
+        document.getElementById('btn-arrows').addEventListener('click', () => {
+            state.showArrows = !state.showArrows;
+            flowArrowsGroup.visible = state.showArrows;
+            const btn = document.getElementById('btn-arrows');
+            btn.classList.toggle('bg-cyan-500/20', state.showArrows);
+            btn.classList.toggle('text-cyan-200', state.showArrows);
+            btn.classList.toggle('bg-slate-800', !state.showArrows);
+            btn.classList.toggle('text-slate-400', !state.showArrows);
+        });
+
+        document.getElementById('btn-labels').addEventListener('click', () => {
             state.showLabels = !state.showLabels;
             labelsContainer.style.display = state.showLabels ? 'block' : 'none';
-            btnLabels.classList.toggle('text-cyan-300', state.showLabels);
-            btnLabels.classList.toggle('text-slate-500', !state.showLabels);
+            const btn = document.getElementById('btn-labels');
+            btn.classList.toggle('bg-cyan-500/20', state.showLabels);
+            btn.classList.toggle('text-cyan-200', state.showLabels);
+            btn.classList.toggle('bg-slate-800', !state.showLabels);
+            btn.classList.toggle('text-slate-400', !state.showLabels);
         });
 
-        // Toggle Panel di Layar Mobile
-        const toggleHudBtn = document.getElementById('toggle-hud-btn');
-        const hudPanels = document.getElementById('hud-panels');
-        let hudVisible = true;
-        toggleHudBtn.addEventListener('click', () => {
-            hudVisible = !hudVisible;
-            hudPanels.style.opacity = hudVisible ? '1' : '0';
-            hudPanels.style.pointerEvents = hudVisible ? 'auto' : 'none';
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+            state.explode = 0;
+            document.getElementById('explode-slider').value = 0;
+            document.getElementById('explode-val-text').textContent = '0%';
+            applyExplodePositions();
+            state.targetCamPos.copy(DEFAULT_CAM_POS);
+            state.targetLookAt.copy(DEFAULT_LOOK_AT);
+            state.isCamMoving = true;
         });
 
-        // Tombol Fokus Tahapan (Stage Selector)
-        const stageButtons = document.querySelectorAll('.stage-btn');
-        stageButtons.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const stageKey = btn.getAttribute('data-stage');
-                const data = STAGES_DATA[stageKey];
-                if (!data) return;
+        // Minimize / Expand Sidebar Kiri
+        const leftSidebar = document.getElementById('left-sidebar');
+        const minimizedToolbar = document.getElementById('minimized-toolbar');
 
-                // Update Active Button Style
-                stageButtons.forEach(b => {
-                    b.classList.remove('bg-cyan-500/20', 'border-cyan-400', 'text-white');
-                    b.classList.add('bg-slate-800/60', 'border-slate-700/70', 'text-slate-300');
-                });
-                btn.classList.remove('bg-slate-800/60', 'border-slate-700/70', 'text-slate-300');
-                btn.classList.add('bg-cyan-500/20', 'border-cyan-400', 'text-white');
+        function handleResize() {
+            if (!viewportWrapper || !renderer || !camera) return;
+            const w = viewportWrapper.clientWidth;
+            const h = viewportWrapper.clientHeight;
+            if (w > 0 && h > 0) {
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            }
+        }
 
-                // Update Kartu Penjelasan Teknis
-                document.getElementById('info-badge').textContent = data.badge;
-                document.getElementById('info-thermodynamics').textContent = data.thermo;
-                document.getElementById('info-title').textContent = data.title;
-                document.getElementById('info-desc').textContent = data.desc;
-                document.getElementById('info-pressure-detail').textContent = data.pressure;
-                document.getElementById('info-energy-detail').textContent = data.energy;
-
-                // Set Target Transisi Kamera
-                state.targetCamPos.set(data.camPos.x, data.camPos.y, data.camPos.z);
-                state.targetLookAt.set(data.target.x, data.target.y, data.target.z);
-                state.isCameraTransitioning = true;
-            });
+        document.getElementById('btn-minimize-sidebar').addEventListener('click', () => {
+            leftSidebar.classList.add('hidden');
+            minimizedToolbar.classList.remove('hidden');
+            handleResize();
         });
 
-        // Hentikan transisi kamera otomatis jika pengguna mulai menggeser kamera secara manual
-        controls.addEventListener('start', () => {
-            state.isCameraTransitioning = false;
+        document.getElementById('btn-expand-sidebar').addEventListener('click', () => {
+            leftSidebar.classList.remove('hidden');
+            minimizedToolbar.classList.add('hidden');
+            handleResize();
         });
 
-        // ==========================================
-        // 9. LOOP ANIMASI UTAMA
-        // ==========================================
+        window.addEventListener('resize', handleResize);
+        if (window.ResizeObserver) {
+            new ResizeObserver(handleResize).observe(viewportWrapper);
+        }
+
+        // Raycasting Klik pada Model 3D
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+
+        canvasContainer.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+            state.isCamMoving = false;
+        });
+
+        canvasContainer.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return; // Abaikan jika pengguna sedang menggeser kamera (orbit)
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes, false);
+            if (hits.length > 0 && hits[0].object.userData.componentId) {
+                selectComponent(hits[0].object.userData.componentId, true);
+            }
+        });
+
+        // =====================================================================
+        // 10. LOOP ANIMASI UTAMA (PARTIKEL, API & LABEL 3D)
+        // =====================================================================
         const clock = new THREE.Clock();
+        const colColdAir = new THREE.Color(0x3b82f6);
+        const colCompressed = new THREE.Color(0x38bdf8);
+        const colPilot = new THREE.Color(0xf59e0b);
+        const colPremix = new THREE.Color(0x6366f1);
+        const colAxial = new THREE.Color(0xf97316);
+        const colExhaust = new THREE.Color(0xef4444);
 
-        // Warna referensi untuk interpolasi partikel
-        const colColdAir = new THREE.Color(0x2563eb);      // Biru Udara Masuk
-        const colCompressed = new THREE.Color(0x38bdf8);   // Biru Muda / Cyan Kompresi
-        const colFuelPilot = new THREE.Color(0xfacc15);    // Kuning Emas Bahan Bakar Pilot
-        const colPilotFlame = new THREE.Color(0xff7700);   // Oranye Pekat Api Difusi Pilot
-        const colPremixFlame = new THREE.Color(0x6366f1);  // Biru-Ungu Api Lean Premix (DLN)
-        const colAxialFlame = new THREE.Color(0xff5500);   // Oranye-Merah Terang Injeksi Axial
-        const colExhaust = new THREE.Color(0xdc2626);      // Merah Gas Buang
+        function updateParticles(dt, elapsed) {
+            if (!flowParticles.visible) return;
+            const pos = flowParticles.geometry.attributes.position.array;
+            const col = flowParticles.geometry.attributes.color.array;
+            const scen = state.scenario;
+            const baseSpeed = (2.6 + state.speed * 6.0) * dt;
 
-        function updateParticles(dt) {
-            const positions = flowParticles.geometry.attributes.position.array;
-            const colors = flowParticles.geometry.attributes.color.array;
-            const throttle = state.throttle;
-            const splits = state.splits;
-            const baseSpeed = (2.8 + throttle * 6.5) * dt;
+            // Faktor osilasi surge pada kompresor
+            const surgePulse = scen === 'fault_surge' ? Math.sin(elapsed * 9.0) : 1.0;
 
             for (let i = 0; i < PARTICLE_COUNT; i++) {
                 const p = pData[i];
 
-                // 1. PARTIKEL NOZZLE PILOT (Tengah Kepala Ruang Bakar)
+                // Partikel Pilot
                 if (p.role === 'pilot') {
-                    if (splits.pilot <= 0.01) {
-                        positions[i * 3 + 1] = 999; // Sembunyikan jika tidak aktif
-                        continue;
-                    }
+                    const active = (scen === 'pilot' || scen === 'premix' || scen === 'fault_clog');
+                    if (!active) { pos[i * 3 + 1] = 999; continue; }
                     p.x += baseSpeed * 0.95 * p.speedOffset;
-                    if (p.x > 0.85) {
-                        p.x = -1.02;
-                        p.angle = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.45;
-                        p.radiusNorm = Math.random() * 0.5;
-                    }
-
-                    const spread = (p.x + 1.02) * (0.14 + splits.pilot * 0.14);
-                    const yBase = Math.cos(p.angle) > 0 ? 1.18 : -1.18;
-                    positions[i * 3] = p.x;
-                    positions[i * 3 + 1] = yBase + Math.sin(p.angle * 3 + p.x * 5) * spread * p.radiusNorm;
-                    positions[i * 3 + 2] = Math.cos(p.angle * 2) * spread * 0.7 + 0.12;
-
-                    const mixRatio = Math.min(1, Math.max(0, (p.x + 1.02) / 1.2));
-                    const c = colFuelPilot.clone().lerp(colPilotFlame, mixRatio);
-                    colors[i * 3] = c.r;
-                    colors[i * 3 + 1] = c.g;
-                    colors[i * 3 + 2] = c.b;
-                    continue;
-                }
-
-                // 2. PARTIKEL SWIRLER PREMIX (Cincin Luar Kepala Ruang Bakar -> Api Biru-Ungu Merata)
-                if (p.role === 'premix') {
-                    if (splits.premix <= 0.01) {
-                        positions[i * 3 + 1] = 999;
-                        continue;
-                    }
-                    p.x += baseSpeed * 1.15 * p.speedOffset;
-                    if (p.x > 1.35) {
-                        p.x = -1.08;
-                        p.angle = Math.random() * Math.PI * 2;
-                        p.radiusNorm = 0.35 + Math.random() * 0.65;
-                    }
-
-                    // Gerakan berputar (swirl) khas premix burner
-                    p.angle += dt * 9.5;
-                    const swirlR = (0.16 + (p.x + 1.08) * 0.16) * p.radiusNorm;
+                    if (p.x > 0.85) { p.x = -1.02; p.angle = Math.random() * Math.PI * 2; }
                     const yBase = (i % 2 === 0) ? 1.18 : -1.18;
-
-                    positions[i * 3] = p.x;
-                    positions[i * 3 + 1] = yBase + Math.cos(p.angle) * swirlR;
-                    positions[i * 3 + 2] = Math.sin(p.angle) * swirlR * 0.75 + 0.08;
-
-                    const mixRatio = Math.min(1, Math.max(0, (p.x + 1.08) / 0.8));
-                    const c = colCompressed.clone().lerp(colPremixFlame, mixRatio);
-                    colors[i * 3] = c.r;
-                    colors[i * 3 + 1] = c.g;
-                    colors[i * 3 + 2] = c.b;
+                    const spread = (p.x + 1.02) * 0.22;
+                    pos[i * 3] = p.x;
+                    pos[i * 3 + 1] = yBase + Math.sin(p.angle + p.x * 4) * spread * p.radiusNorm;
+                    pos[i * 3 + 2] = Math.cos(p.angle) * spread * 0.65 + 0.1;
+                    col[i * 3] = colPilot.r; col[i * 3 + 1] = colPilot.g; col[i * 3 + 2] = colPilot.b;
                     continue;
                 }
 
-                // 3. PARTIKEL INJEKTOR AXIAL (Hilir Ruang Bakar X = 0.55 -> Tambahan Energi Beban Puncak)
-                if (p.role === 'axial') {
-                    if (splits.axial <= 0.01) {
-                        positions[i * 3 + 1] = 999;
-                        continue;
-                    }
-                    p.x += baseSpeed * 1.45 * p.speedOffset;
-                    if (p.x > 1.85) {
-                        p.x = 0.55;
-                        p.angle = Math.random() * Math.PI * 2;
-                        p.radiusNorm = Math.random() * 0.7;
-                    }
+                // Partikel Premix
+                if (p.role === 'premix') {
+                    if (scen === 'pilot') { pos[i * 3 + 1] = 999; continue; }
+                    const isTop = (i % 2 === 0);
+                    // Jika premix atas tersumbat, kurangi aliran atas secara pincang
+                    if (scen === 'fault_clog' && isTop && (i % 3 !== 0)) { pos[i * 3 + 1] = 999; continue; }
 
+                    p.x += baseSpeed * 1.15 * p.speedOffset;
+                    if (p.x > 1.35) { p.x = -1.08; p.angle = Math.random() * Math.PI * 2; }
+                    p.angle += dt * 9.0;
+                    const swirlR = (0.16 + (p.x + 1.08) * 0.16) * p.radiusNorm;
+                    const yBase = isTop ? 1.18 : -1.18;
+                    pos[i * 3] = p.x;
+                    pos[i * 3 + 1] = yBase + Math.cos(p.angle) * swirlR;
+                    pos[i * 3 + 2] = Math.sin(p.angle) * swirlR * 0.75 + 0.08;
+
+                    const flameC = (scen === 'fault_clog' && isTop) ? colPilot : colPremix;
+                    col[i * 3] = flameC.r; col[i * 3 + 1] = flameC.g; col[i * 3 + 2] = flameC.b;
+                    continue;
+                }
+
+                // Partikel Axial
+                if (p.role === 'axial') {
+                    if (scen !== 'axial') { pos[i * 3 + 1] = 999; continue; }
+                    p.x += baseSpeed * 1.45 * p.speedOffset;
+                    if (p.x > 1.85) { p.x = 0.55; p.angle = Math.random() * Math.PI * 2; }
                     const prog = (p.x - 0.55) / 1.3;
                     const isTop = (i % 2 === 0);
-                    const yStart = isTop ? 1.48 : -1.48;
-                    const yTarget = isTop ? 1.15 : -1.15;
-                    const yCurr = yStart + (yTarget - yStart) * Math.min(1, prog * 1.4);
-                    const spread = 0.06 + prog * 0.22 * p.radiusNorm;
-
-                    positions[i * 3] = p.x;
-                    positions[i * 3 + 1] = yCurr + Math.cos(p.angle) * spread;
-                    positions[i * 3 + 2] = Math.sin(p.angle) * spread * 0.75 + 0.1;
-
-                    const c = colFuelPilot.clone().lerp(colAxialFlame, Math.min(1, prog * 1.8));
-                    colors[i * 3] = c.r;
-                    colors[i * 3 + 1] = c.g;
-                    colors[i * 3 + 2] = c.b;
+                    const yCurr = (isTop ? 1.45 : -1.45) + (isTop ? -0.3 : 0.3) * Math.min(1, prog * 1.4);
+                    pos[i * 3] = p.x;
+                    pos[i * 3 + 1] = yCurr + Math.cos(p.angle) * 0.18 * prog;
+                    pos[i * 3 + 2] = Math.sin(p.angle) * 0.14 * prog + 0.1;
+                    col[i * 3] = colAxial.r; col[i * 3 + 1] = colAxial.g; col[i * 3 + 2] = colAxial.b;
                     continue;
                 }
 
-                // 4. PARTIKEL ALIRAN UDARA UTAMA (Intake -> Kompresor -> Ruang Bakar -> Turbin -> Exhaust)
-                let speedMultiplier = 1.0;
-                if (p.x > -1.3 && p.x < 3.8) {
-                    speedMultiplier = 1.55;
+                // Partikel Aliran Udara Utama
+                let mult = (p.x > -1.3 && p.x < 3.8) ? 1.5 : 1.0;
+                if (scen === 'fault_surge' && p.x > -4.8 && p.x < -1.3) {
+                    mult = surgePulse < -0.35 ? -0.75 : 1.35;
                 }
-
-                p.x += baseSpeed * speedMultiplier * p.speedOffset;
-
-                if (p.x > 5.7) {
-                    p.x = -7.2 - Math.random() * 0.8;
-                    p.angle = Math.random() * Math.PI * 2;
-                }
+                p.x += baseSpeed * mult * p.speedOffset;
+                if (p.x > 5.6) { p.x = -7.2 - Math.random() * 0.6; p.angle = Math.random() * Math.PI * 2; }
+                if (p.x < -7.6) { p.x = -7.2; }
 
                 if (p.x > -4.8 && p.x < 3.8) {
-                    p.angle += dt * (2.5 + throttle * 5.0) * (p.x < 0 ? 1 : -0.8);
+                    p.angle += dt * (2.5 + state.speed * 4.5) * (p.x < 0 ? 1 : -0.8);
                 }
 
-                let rInner = 0.45;
-                let rOuter = 1.85;
+                let rIn = 0.45, rOut = 1.85;
                 const c = new THREE.Color();
-
-                // Warna gas di ruang bakar menyesuaikan mode aktif
-                const activeChamberColor = state.activeFuelMode === 'pilot'
-                    ? colPilotFlame
-                    : (state.activeFuelMode === 'premix' ? colPremixFlame : colPremixFlame.clone().lerp(colAxialFlame, 0.45));
+                const chamberCol = scen === 'pilot' ? colPilot : (scen === 'axial' ? colAxial : colPremix);
 
                 if (p.x < -4.8) {
                     const t = (p.x + 7.2) / 2.4;
-                    rInner = 0.1 + t * 0.45;
-                    rOuter = 2.25 - t * 0.45;
+                    rIn = 0.1 + t * 0.45; rOut = 2.25 - t * 0.45;
                     c.copy(colColdAir);
                 } else if (p.x < -1.5) {
                     const t = (p.x + 4.8) / 3.3;
-                    rInner = 0.55 + t * 0.25;
-                    rOuter = 1.75 - t * 0.40;
+                    rIn = 0.55 + t * 0.25; rOut = 1.75 - t * 0.40;
                     c.copy(colColdAir).lerp(colCompressed, t);
                 } else if (p.x < 1.6) {
                     const t = (p.x + 1.5) / 3.1;
-                    rInner = 0.85;
-                    rOuter = 1.55;
-                    c.copy(colCompressed).lerp(activeChamberColor, Math.min(1, t * 1.6));
-                    if (state.activeFuelMode === 'axial' && p.x > 0.5) {
-                        c.lerp(colAxialFlame, (p.x - 0.5) / 1.1);
-                    }
-                    c.multiplyScalar(0.75 + throttle * 0.5);
+                    rIn = 0.85; rOut = 1.55;
+                    c.copy(colCompressed).lerp(chamberCol, Math.min(1, t * 1.6));
                 } else if (p.x < 3.8) {
                     const t = (p.x - 1.6) / 2.2;
-                    rInner = 0.78 - t * 0.12;
-                    rOuter = 1.48 + t * 0.42;
-                    c.copy(activeChamberColor).lerp(colExhaust, t * 0.85);
+                    rIn = 0.78 - t * 0.12; rOut = 1.48 + t * 0.42;
+                    c.copy(chamberCol).lerp(colExhaust, t * 0.85);
                 } else {
-                    const t = (p.x - 3.8) / 1.9;
-                    rInner = 0.65 + t * 0.45;
-                    rOuter = 1.90 + t * 0.45;
-                    c.copy(colExhaust).multiplyScalar(1.0 - t * 0.35);
+                    const t = (p.x - 3.8) / 1.8;
+                    rIn = 0.65 + t * 0.45; rOut = 1.90 + t * 0.45;
+                    c.copy(colExhaust).multiplyScalar(1.0 - t * 0.3);
                 }
 
-                const r = rInner + p.radiusNorm * (rOuter - rInner);
+                const r = rIn + p.radiusNorm * (rOut - rIn);
                 const y = Math.cos(p.angle) * r;
                 let z = Math.sin(p.angle) * r;
+                if (z > 0.35 && p.x > -4.5 && p.x < 4.2) z *= 0.45;
 
-                if (z > 0.35 && p.x > -4.5 && p.x < 4.2) {
-                    z *= 0.45;
-                }
-
-                positions[i * 3] = p.x;
-                positions[i * 3 + 1] = y;
-                positions[i * 3 + 2] = z;
-
-                colors[i * 3] = c.r;
-                colors[i * 3 + 1] = c.g;
-                colors[i * 3 + 2] = c.b;
+                pos[i * 3] = p.x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+                col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
             }
 
             flowParticles.geometry.attributes.position.needsUpdate = true;
             flowParticles.geometry.attributes.color.needsUpdate = true;
         }
 
+        function updateProjectedLabels() {
+            if (!state.showLabels) return;
+            const wHalf = viewportWrapper.clientWidth / 2;
+            const hHalf = viewportWrapper.clientHeight / 2;
+
+            labelItems.forEach(({ comp, el }) => {
+                const worldPos = comp.labelAnchor.clone().addScaledVector(comp.explodeOffset, state.explode);
+                const projected = worldPos.project(camera);
+                if (projected.z > 1) {
+                    el.style.opacity = '0';
+                } else {
+                    el.style.left = `${projected.x * wHalf + wHalf}px`;
+                    el.style.top = `${-projected.y * hHalf + hHalf}px`;
+                    el.style.opacity = '1';
+                }
+            });
+        }
+
         function animate() {
             requestAnimationFrame(animate);
-
             const dt = Math.min(clock.getDelta(), 0.05);
             const elapsed = clock.getElapsedTime();
 
             if (state.isPlaying) {
-                // 1. Putaran Poros Utama, Kompresor & Turbin
-                const angularSpeed = 2.5 + state.throttle * 14.0;
-                rotatingAssembly.rotation.x += angularSpeed * dt;
+                let wobble = 1.0;
+                if (state.scenario === 'fault_surge') wobble = 0.65 + Math.sin(elapsed * 9.0) * 0.35;
+                if (state.scenario === 'fault_clog') wobble = 0.92 + Math.sin(elapsed * 18.0) * 0.08;
 
-                // 2. Animasi Partikel Aliran & Pembakaran
-                updateParticles(dt);
+                const angularSpeed = (2.4 + state.speed * 13.5) * wobble;
+                shaftSpin.rotation.x += angularSpeed * dt;
+                compressorRotorSpin.rotation.x += angularSpeed * dt;
+                turbineRotorSpin.rotation.x += angularSpeed * dt;
 
-                // 3. Efek Denyut Api & Pencahayaan Dinamis Sesuai Mode (Pilot / Premix / Axial)
-                const flicker = 0.9 + Math.sin(elapsed * 28) * 0.08 + Math.cos(elapsed * 43) * 0.06;
-                const intensityScale = (0.45 + state.throttle * 0.85) * flicker;
-                const splits = state.splits;
+                updateParticles(dt, elapsed);
 
-                // Ubah warna pencahayaan ruang bakar sesuai mode
-                const targetLightColor = state.activeFuelMode === 'pilot'
-                    ? new THREE.Color(0xff6a00)
-                    : (state.activeFuelMode === 'premix' ? new THREE.Color(0x6366f1) : new THREE.Color(0xd946ef));
+                // Denyut Nyala Api sesuai Skenario
+                const scen = state.scenario;
+                const flicker = 0.9 + Math.sin(elapsed * 26) * 0.1;
 
-                combustionLight.color.lerp(targetLightColor, 0.1);
-                combustionLightBottom.color.lerp(targetLightColor, 0.1);
-                combustionLight.intensity = 5.5 * intensityScale;
-                combustionLightBottom.intensity = 4.5 * intensityScale;
-
-                matCombustorLiner.emissive.lerp(targetLightColor, 0.1);
-                matCombustorLiner.emissiveIntensity = 0.25 + state.throttle * 0.55 * flicker;
-                matTurbineBlade.emissiveIntensity = 0.15 + state.throttle * 0.5;
-
-                // Update skala & opasitas masing-masing zona nyala api (Pilot, Premix, Axial)
-                pilotFlameMeshes.forEach((fm, idx) => {
-                    const pulse = 0.92 + Math.sin(elapsed * 26 + idx) * 0.1;
-                    const pilotScale = (0.45 + splits.pilot * 0.85) * pulse;
-                    fm.scale.set(2.4 * pilotScale, 0.75 * pilotScale, 0.8 * pilotScale);
-                    fm.material.opacity = splits.pilot > 0 ? (0.35 + splits.pilot * 0.55) : 0;
+                pilotFlames.forEach((fm, idx) => {
+                    const show = (scen === 'pilot' || scen === 'premix' || scen === 'fault_clog');
+                    fm.material.opacity = show ? (scen === 'pilot' ? 0.85 : 0.42) * flicker : 0;
+                    fm.position.y = (idx === 0 ? -1.18 : 1.18) + partGroups.combustor.position.y;
                 });
 
-                premixFlameMeshes.forEach((fm, idx) => {
-                    const pulse = 0.94 + Math.cos(elapsed * 22 + idx) * 0.08;
-                    const premixScale = (0.6 + splits.premix * 0.6) * pulse;
-                    fm.scale.set(2.9 * premixScale, 0.95 * premixScale, 0.95 * premixScale);
-                    fm.material.opacity = splits.premix > 0 ? (0.35 + splits.premix * 0.45) : 0;
+                premixFlames.forEach((fm, idx) => {
+                    const isTop = (idx === 1);
+                    if (scen === 'pilot') {
+                        fm.material.opacity = 0;
+                    } else if (scen === 'fault_clog' && isTop) {
+                        fm.material.color.setHex(0xf59e0b);
+                        fm.material.opacity = (0.3 + Math.abs(Math.sin(elapsed * 22)) * 0.65);
+                    } else {
+                        fm.material.color.setHex(0x6366f1);
+                        fm.material.opacity = 0.62 * flicker;
+                    }
                 });
 
-                axialFlameMeshes.forEach((fm, idx) => {
-                    const pulse = 0.9 + Math.sin(elapsed * 32 + idx) * 0.12;
-                    const axialScale = (0.5 + splits.axial * 2.2) * pulse;
-                    fm.scale.set(2.1 * axialScale, 0.75 * axialScale, 0.8 * axialScale);
-                    fm.material.opacity = splits.axial > 0 ? (0.45 + splits.axial * 1.4) : 0;
+                axialFlames.forEach((fm) => {
+                    fm.material.opacity = (scen === 'axial') ? 0.82 * flicker : 0;
                 });
+
+                // Pencahayaan ruang bakar
+                const lightHex = scen === 'pilot' ? 0xf59e0b : (scen === 'axial' ? 0xf97316 : 0x6366f1);
+                combustionLightTop.color.setHex(lightHex);
+                combustionLightBot.color.setHex(lightHex);
+                combustionLightTop.intensity = (2.5 + state.speed * 3.5) * flicker;
+                combustionLightBot.intensity = (2.2 + state.speed * 3.2) * flicker;
+
+                // Denyut kecil pada panah arah aliran
+                if (state.showArrows) {
+                    const pulseScale = 0.94 + Math.sin(elapsed * 6.0) * 0.08;
+                    flowArrowsGroup.children.forEach(a => a.scale.setScalar(pulseScale));
+                }
             }
 
-            // 4. Transisi Kamera Halus saat memilih Tahapan Proses
-            if (state.isCameraTransitioning) {
-                camera.position.lerp(state.targetCamPos, 0.06);
+            if (state.isCamMoving) {
+                camera.position.lerp(state.targetCamPos, 0.07);
                 controls.target.lerp(state.targetLookAt, 0.08);
-                if (camera.position.distanceTo(state.targetCamPos) < 0.05) {
-                    state.isCameraTransitioning = false;
+                if (camera.position.distanceTo(state.targetCamPos) < 0.04) {
+                    state.isCamMoving = false;
                 }
             }
 
             controls.update();
-            update3DLabels();
+            updateProjectedLabels();
             renderer.render(scene, camera);
         }
 
-        // Responsif saat ukuran jendela berubah
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        // Mulai aplikasi setelah halaman dimuat
         window.onload = function () {
-            updateTelemetryUI();
+            renderComponentList();
+            selectComponent('premix', false);
+            updateScenarioAndStatusUI();
             animate();
         };
     </script>
