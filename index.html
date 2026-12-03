@@ -3,17 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Belajar Dulu — 5 Modul Simulasi 3D Interaktif</title>
+  <title>Misya Engineering — 3D Interactive Simulation Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #0b1020;
-      --surface: #121a33;
-      --surface-2: #182344;
-      --text: #eef2ff;
-      --muted: #a5b4fc;
-      --border: rgba(165, 180, 252, 0.18);
-      --accent: #38bdf8;
-      --accent-2: #22d3ee;
+      --bg: #070b12;
+      --surface: #0d131f;
+      --surface-2: #141e30;
+      --text: #e2e8f0;
+      --muted: #8b9bb4;
+      --border: #1e2d44;
+      --border-active: #00e5ff;
+      --accent: #00e5ff;       /* Cyan CAD */
+      --accent-amber: #f59e0b; /* Industrial Amber */
+      --grid-major: rgba(0, 229, 255, 0.06);
+      --grid-minor: rgba(0, 229, 255, 0.025);
     }
 
     * {
@@ -27,55 +33,134 @@
     }
 
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(circle at top right, rgba(56, 189, 248, 0.14), transparent 45%),
-        radial-gradient(circle at bottom left, rgba(34, 211, 238, 0.10), transparent 45%),
-        var(--bg);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+      background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
       color: var(--text);
       min-height: 100vh;
       line-height: 1.6;
     }
 
-    .container {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 40px 20px 64px;
+    /* Top System Bar */
+    .sys-topbar {
+      background: #05080d;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
     }
 
+    .sys-topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sys-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background-color: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    /* Engineering Header */
     header {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 16px;
-      padding: 36px 28px;
-      background: var(--surface);
+      padding: 36px 32px;
+      background: rgba(13, 19, 31, 0.92);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      margin-bottom: 32px;
+      border-left: 4px solid var(--accent);
+      margin-bottom: 36px;
+      backdrop-filter: blur(4px);
     }
+
+    header::before, header::after {
+      content: '';
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: var(--accent);
+      border-style: solid;
+      pointer-events: none;
+    }
+    header::before { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    header::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .brand-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 14px;
+    }
+
+    .brand-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-name span { color: var(--accent); }
 
     .badge {
       display: inline-block;
-      width: fit-content;
-      padding: 6px 12px;
-      font-size: 0.8rem;
+      padding: 4px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
       font-weight: 600;
-      color: var(--accent-2);
-      background: rgba(34, 211, 238, 0.12);
-      border: 1px solid rgba(34, 211, 238, 0.28);
-      border-radius: 999px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
     }
 
     h1 {
-      font-size: clamp(1.75rem, 4vw, 2.55rem);
+      font-size: clamp(1.7rem, 3.8vw, 2.45rem);
+      font-weight: 700;
       line-height: 1.2;
       letter-spacing: -0.02em;
+      text-transform: uppercase;
     }
 
     .subtitle {
       color: var(--muted);
-      max-width: 72ch;
-      font-size: 1rem;
+      max-width: 74ch;
+      font-size: 0.98rem;
     }
 
     .hero-actions {
@@ -89,43 +174,64 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 12px 20px;
-      border-radius: 12px;
+      gap: 8px;
+      padding: 11px 20px;
+      font-family: 'JetBrains Mono', monospace;
       font-weight: 600;
       text-decoration: none;
-      font-size: 0.95rem;
-      border: none;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border: 1px solid transparent;
       cursor: pointer;
-      transition: transform 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+      transition: all 0.15s ease;
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #04101f;
+      background: var(--accent);
+      color: #040911;
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: #33ebff;
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.35);
     }
 
     .btn-secondary {
       background: var(--surface-2);
       color: var(--text);
-      border: 1px solid var(--border);
+      border-color: var(--border);
     }
 
-    .btn:hover {
-      transform: translateY(-1px);
-      opacity: 0.96;
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
+    /* Toolbar & Filters */
     .toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 18px;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
     }
 
     .section-title {
-      font-size: 1.25rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.05rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+
+    .section-title::before {
+      content: '// ';
+      color: var(--accent);
     }
 
     .filters {
@@ -135,10 +241,11 @@
     }
 
     .filter-btn {
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 0.85rem;
+      padding: 6px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
       font-weight: 600;
+      text-transform: uppercase;
       background: var(--surface);
       color: var(--muted);
       border: 1px solid var(--border);
@@ -148,232 +255,539 @@
 
     .filter-btn.active,
     .filter-btn:hover {
-      color: #04101f;
+      color: #040911;
       background: var(--accent);
       border-color: var(--accent);
     }
 
+    /* Module Grid & Engineering Cards */
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 22px;
       margin-bottom: 36px;
     }
 
     .card {
+      position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 18px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px;
-      transition: transform 0.15s ease, border-color 0.15s ease;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+      overflow: hidden;
     }
 
     .card:hover {
-      transform: translateY(-2px);
-      border-color: rgba(56, 189, 248, 0.45);
+      transform: translateY(-3px);
+      border-color: var(--border-active);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
 
     .card[hidden] {
       display: none;
     }
 
+    /* Viewport / Thumbnail Preview Box */
+    .preview-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #060a11;
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      display: block;
+    }
+
+    .preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease, filter 0.35s ease;
+      filter: contrast(1.05) brightness(0.92);
+    }
+
+    .card:hover .preview-box img {
+      transform: scale(1.04);
+      filter: contrast(1.1) brightness(1);
+    }
+
+    /* HUD Overlay on Thumbnail */
+    .preview-hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(to top, rgba(7, 11, 18, 0.85) 0%, transparent 45%),
+        radial-gradient(circle at center, transparent 55%, rgba(5, 8, 13, 0.5) 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 12px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--accent);
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+    }
+
+    .hud-tag {
+      background: rgba(5, 8, 13, 0.78);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      padding: 2px 6px;
+    }
+
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    /* Fallback Schematic SVG when image not uploaded yet */
+    .schematic-fallback {
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background-image:
+        linear-gradient(to right, rgba(0, 229, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 229, 255, 0.05) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    .card-body {
+      padding: 20px 22px 16px;
+      flex-grow: 1;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border);
+    }
+
     .module-num {
+      font-family: 'JetBrains Mono', monospace;
       font-size: 0.78rem;
       font-weight: 700;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      margin-bottom: 8px;
+      letter-spacing: 0.06em;
+      color: var(--accent-amber);
       text-transform: uppercase;
     }
 
     .tag {
       display: inline-block;
-      width: fit-content;
-      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
       font-weight: 600;
+      text-transform: uppercase;
       color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
+      background: rgba(0, 229, 255, 0.08);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+      padding: 2px 8px;
     }
 
     .card h2 {
-      font-size: 1.18rem;
+      font-size: 1.12rem;
+      font-weight: 600;
       margin-bottom: 8px;
+      color: var(--text);
     }
 
     .card p {
       color: var(--muted);
-      font-size: 0.93rem;
+      font-size: 0.89rem;
+    }
+
+    .card-footer {
+      padding: 12px 22px;
+      background: rgba(5, 8, 13, 0.45);
+      border-top: 1px solid var(--border);
     }
 
     .card-link {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      color: var(--accent-2);
+      justify-content: space-between;
+      width: 100%;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
       text-decoration: none;
       font-weight: 600;
-      font-size: 0.94rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
 
     .card-link:hover {
-      text-decoration: underline;
+      color: #66f0ff;
     }
 
+    /* Technical Notes / Tips */
     .tips {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-left: 3px solid var(--accent-amber);
       padding: 22px 24px;
     }
 
     .tips h3 {
-      font-size: 1.05rem;
-      margin-bottom: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-amber);
+      margin-bottom: 12px;
     }
 
     .tips ul {
-      padding-left: 20px;
+      list-style: none;
       color: var(--muted);
-      font-size: 0.93rem;
+      font-size: 0.9rem;
+    }
+
+    .tips li {
+      position: relative;
+      padding-left: 18px;
+    }
+
+    .tips li::before {
+      content: '>';
+      position: absolute;
+      left: 0;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
+      font-weight: 700;
     }
 
     .tips li + li {
-      margin-top: 6px;
+      margin-top: 8px;
+    }
+
+    .tips strong {
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
     }
 
     footer {
-      margin-top: 32px;
-      text-align: center;
+      margin-top: 36px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-family: 'JetBrains Mono', monospace;
       color: var(--muted);
-      font-size: 0.85rem;
+      font-size: 0.78rem;
     }
   </style>
 </head>
 <body>
+  <div class="sys-topbar">
+    <div class="sys-topbar-inner">
+      <div class="sys-status">
+        <span class="status-dot"></span>
+        <span>SYS.ONLINE // MISYA_ENGINEERING_LAB</span>
+      </div>
+      <div>ENGINE: THREE.JS WEBGL &bull; MODULES: 05 ACTIVE</div>
+    </div>
+  </div>
+
   <div class="container">
     <header>
-      <span class="badge">Simulasi Pembelajaran 3D</span>
-      <h1>Pilih Modul Simulasi 3D Interaktif</h1>
+      <div class="brand-row">
+        <div class="brand-name">MISYA <span>//</span> ENGINEERING</div>
+        <span class="badge">3D CAD &amp; Thermal Simulation</span>
+      </div>
+      <h1>Modul Simulasi 3D Interaktif</h1>
       <p class="subtitle">
-        Akses langsung lima simulasi 3D berbasis browser untuk mempelajari struktur peralatan pembangkit,
-        tahapan proses, fenomena dinamika, dan parameter operasi secara visual.
+        Platform visualisasi teknik berbasis WebGL untuk mempelajari struktur peralatan pembangkit daya,
+        tahapan proses termodinamika, fenomena dinamika fluida, serta parameter operasi secara interaktif.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#daftar-modul">
-          Lihat 5 Simulasi
+          [01] Eksplorasi 5 Modul
         </a>
         <a class="btn btn-secondary" href="./CFB%20Boiler%203D.html">
-          Mulai dari CFB Boiler 3D
+          [02] Launch CFB Boiler 3D &rarr;
         </a>
       </div>
     </header>
 
     <main id="daftar-modul">
       <div class="toolbar">
-        <h2 class="section-title">5 Modul Simulasi Tersedia</h2>
+        <h2 class="section-title">Direktori Simulasi (05)</h2>
         <div class="filters" role="group" aria-label="Filter kategori modul">
-          <button class="filter-btn active" type="button" data-filter="all">Semua (5)</button>
-          <button class="filter-btn" type="button" data-filter="boiler">Boiler</button>
-          <button class="filter-btn" type="button" data-filter="turbin-gas">Turbin Gas</button>
-          <button class="filter-btn" type="button" data-filter="turbin-uap">Turbin Uap</button>
+          <button class="filter-btn active" type="button" data-filter="all">ALL [05]</button>
+          <button class="filter-btn" type="button" data-filter="boiler">BOILER [01]</button>
+          <button class="filter-btn" type="button" data-filter="turbin-gas">GAS TURBINE [03]</button>
+          <button class="filter-btn" type="button" data-filter="turbin-uap">STEAM TURBINE [01]</button>
         </div>
       </div>
 
       <div class="grid">
+        <!-- MODUL 01 -->
         <article class="card" data-category="boiler">
           <div>
-            <div class="module-num">Simulasi 01</div>
-            <span class="tag">Boiler</span>
-            <h2>CFB Boiler 3D</h2>
-            <p>
-              Visualisasi 3D Circulating Fluidized Bed (CFB) Boiler untuk mengamati ruang bakar,
-              siklon pemisah, dan sirkulasi padatan di dalam sistem boiler.
-            </p>
+            <a class="preview-box" href="./CFB%20Boiler%203D.html" aria-label="Preview CFB Boiler 3D">
+              <img src="./thumbnails/cfb-boiler.png" alt="Potongan Simulasi CFB Boiler 3D" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="schematic-fallback">
+                <!-- Blueprint SVG CFB Boiler -->
+                <svg width="160" height="90" viewBox="0 0 160 90" fill="none" stroke="#00e5ff" stroke-width="1.2">
+                  <rect x="35" y="12" width="32" height="66" stroke-opacity="0.8"/>
+                  <path d="M67 20 H92 L102 35 V55 L92 68 H67" stroke="#f59e0b" stroke-opacity="0.85"/>
+                  <line x1="92" y1="55" x2="67" y2="62" stroke-dasharray="3 2"/>
+                  <circle cx="92" cy="35" r="8" stroke-opacity="0.5"/>
+                  <line x1="25" y1="78" x2="125" y2="78" stroke-opacity="0.4"/>
+                </svg>
+              </div>
+              <div class="preview-hud">
+                <div class="hud-top">
+                  <span class="hud-tag">VIEW: ISO-3D</span>
+                  <span>[WEBGL]</span>
+                </div>
+                <div class="hud-bottom">
+                  <span>UNIT: CFB-BLR-01</span>
+                  <span>CLICK TO LAUNCH</span>
+                </div>
+              </div>
+            </a>
+            <div class="card-body">
+              <div class="card-meta">
+                <span class="module-num">MOD-01</span>
+                <span class="tag">Boiler</span>
+              </div>
+              <h2>CFB Boiler 3D</h2>
+              <p>
+                Visualisasi 3D Circulating Fluidized Bed (CFB) Boiler untuk mengamati ruang bakar,
+                siklon pemisah, dan sirkulasi padatan di dalam sistem boiler.
+              </p>
+            </div>
           </div>
-          <a class="card-link" href="./CFB%20Boiler%203D.html">
-            Buka Simulasi CFB Boiler 3D &rarr;
-          </a>
+          <div class="card-footer">
+            <a class="card-link" href="./CFB%20Boiler%203D.html">
+              <span>EXECUTE SIMULATION</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
         </article>
 
+        <!-- MODUL 02 -->
         <article class="card" data-category="turbin-gas">
           <div>
-            <div class="module-num">Simulasi 02</div>
-            <span class="tag">Turbin Gas</span>
-            <h2>Kompressor TG 3D</h2>
-            <p>
-              Visualisasi 3D bagian kompresor pada turbin gas untuk mempelajari tahapan kompresi udara
-              dan susunan sudu serta komponen di dalamnya.
-            </p>
+            <a class="preview-box" href="./Kompressor%20TG%203D.html" aria-label="Preview Kompressor TG 3D">
+              <img src="./thumbnails/kompressor-tg.png" alt="Potongan Simulasi Kompressor TG 3D" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="schematic-fallback">
+                <!-- Blueprint SVG Axial Compressor -->
+                <svg width="160" height="90" viewBox="0 0 160 90" fill="none" stroke="#00e5ff" stroke-width="1.2">
+                  <line x1="20" y1="45" x2="140" y2="45" stroke-dasharray="4 2" stroke-opacity="0.5"/>
+                  <polygon points="35,20 125,32 125,58 35,70" stroke-opacity="0.8"/>
+                  <line x1="50" y1="22" x2="50" y2="68" stroke="#f59e0b"/>
+                  <line x1="68" y1="25" x2="68" y2="65" stroke="#f59e0b"/>
+                  <line x1="86" y1="27" x2="86" y2="63" stroke="#f59e0b"/>
+                  <line x1="104" y1="30" x2="104" y2="60" stroke="#f59e0b"/>
+                </svg>
+              </div>
+              <div class="preview-hud">
+                <div class="hud-top">
+                  <span class="hud-tag">VIEW: AXIAL-SEC</span>
+                  <span>[WEBGL]</span>
+                </div>
+                <div class="hud-bottom">
+                  <span>UNIT: GT-COMP-02</span>
+                  <span>CLICK TO LAUNCH</span>
+                </div>
+              </div>
+            </a>
+            <div class="card-body">
+              <div class="card-meta">
+                <span class="module-num">MOD-02</span>
+                <span class="tag">Turbin Gas</span>
+              </div>
+              <h2>Kompressor TG 3D</h2>
+              <p>
+                Visualisasi 3D bagian kompresor pada turbin gas untuk mempelajari tahapan kompresi udara
+                dan susunan sudu serta komponen di dalamnya.
+              </p>
+            </div>
           </div>
-          <a class="card-link" href="./Kompressor%20TG%203D.html">
-            Buka Simulasi Kompressor TG 3D &rarr;
-          </a>
+          <div class="card-footer">
+            <a class="card-link" href="./Kompressor%20TG%203D.html">
+              <span>EXECUTE SIMULATION</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
         </article>
 
+        <!-- MODUL 03 -->
         <article class="card" data-category="turbin-gas">
           <div>
-            <div class="module-num">Simulasi 03</div>
-            <span class="tag">Turbin Gas</span>
-            <h2>Sistem Pembakaran Turbin Gas (Combustion)</h2>
-            <p>
-              Eksplorasi 3D ruang bakar (combustor) turbin gas untuk memahami proses pencampuran udara-bahan bakar,
-              pembakaran, dan aliran gas panas menuju turbin.
-            </p>
+            <a class="preview-box" href="./TG_Combustion.html" aria-label="Preview Sistem Pembakaran Turbin Gas">
+              <img src="./thumbnails/tg-combustion.png" alt="Potongan Simulasi TG Combustion" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="schematic-fallback">
+                <!-- Blueprint SVG Combustor -->
+                <svg width="160" height="90" viewBox="0 0 160 90" fill="none" stroke="#00e5ff" stroke-width="1.2">
+                  <rect x="30" y="25" width="90" height="40" rx="8" stroke-opacity="0.8"/>
+                  <path d="M45 45 Q65 28 95 45 Q65 62 45 45 Z" stroke="#f59e0b" fill="rgba(245,158,11,0.1)"/>
+                  <line x1="18" y1="45" x2="42" y2="45" stroke="#00e5ff"/>
+                  <line x1="120" y1="35" x2="142" y2="35" stroke-dasharray="2 2"/>
+                  <line x1="120" y1="55" x2="142" y2="55" stroke-dasharray="2 2"/>
+                </svg>
+              </div>
+              <div class="preview-hud">
+                <div class="hud-top">
+                  <span class="hud-tag">VIEW: CHAMBER-3D</span>
+                  <span>[WEBGL]</span>
+                </div>
+                <div class="hud-bottom">
+                  <span>UNIT: GT-COMB-03</span>
+                  <span>CLICK TO LAUNCH</span>
+                </div>
+              </div>
+            </a>
+            <div class="card-body">
+              <div class="card-meta">
+                <span class="module-num">MOD-03</span>
+                <span class="tag">Turbin Gas</span>
+              </div>
+              <h2>Sistem Pembakaran Turbin Gas (Combustion)</h2>
+              <p>
+                Eksplorasi 3D ruang bakar (combustor) turbin gas untuk memahami proses pencampuran udara-bahan bakar,
+                pembakaran, dan aliran gas panas menuju turbin.
+              </p>
+            </div>
           </div>
-          <a class="card-link" href="./TG_Combustion.html">
-            Buka Simulasi TG Combustion &rarr;
-          </a>
+          <div class="card-footer">
+            <a class="card-link" href="./TG_Combustion.html">
+              <span>EXECUTE SIMULATION</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
         </article>
 
+        <!-- MODUL 04 -->
         <article class="card" data-category="turbin-gas">
           <div>
-            <div class="module-num">Simulasi 04</div>
-            <span class="tag">Turbin Gas</span>
-            <h2>Dinamika Termoakustik Turbin Gas</h2>
-            <p>
-              Simulasi 3D fenomena dinamika termoakustik dan osilasi tekanan pada ruang bakar turbin gas
-              untuk memahami stabilitas nyala api dan getaran akustik.
-            </p>
+            <a class="preview-box" href="./Dinamik_Akustik_GT.html" aria-label="Preview Dinamika Termoakustik Turbin Gas">
+              <img src="./thumbnails/dinamik-akustik.png" alt="Potongan Simulasi Dinamika Akustik GT" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="schematic-fallback">
+                <!-- Blueprint SVG Thermoacoustic Wave -->
+                <svg width="160" height="90" viewBox="0 0 160 90" fill="none" stroke="#00e5ff" stroke-width="1.2">
+                  <rect x="25" y="22" width="110" height="46" stroke-opacity="0.5"/>
+                  <path d="M25 45 Q43 18 61 45 T97 45 T135 45" stroke="#f59e0b" stroke-width="1.5"/>
+                  <path d="M25 45 Q43 72 61 45 T97 45 T135 45" stroke="#00e5ff" stroke-dasharray="3 2"/>
+                </svg>
+              </div>
+              <div class="preview-hud">
+                <div class="hud-top">
+                  <span class="hud-tag">VIEW: WAVE-DYN</span>
+                  <span>[WEBGL]</span>
+                </div>
+                <div class="hud-bottom">
+                  <span>UNIT: GT-ACOUST-04</span>
+                  <span>CLICK TO LAUNCH</span>
+                </div>
+              </div>
+            </a>
+            <div class="card-body">
+              <div class="card-meta">
+                <span class="module-num">MOD-04</span>
+                <span class="tag">Turbin Gas</span>
+              </div>
+              <h2>Dinamika Termoakustik Turbin Gas</h2>
+              <p>
+                Simulasi 3D fenomena dinamika termoakustik dan osilasi tekanan pada ruang bakar turbin gas
+                untuk memahami stabilitas nyala api dan getaran akustik.
+              </p>
+            </div>
           </div>
-          <a class="card-link" href="./Dinamik_Akustik_GT.html">
-            Buka Simulasi Dinamika Akustik GT &rarr;
-          </a>
+          <div class="card-footer">
+            <a class="card-link" href="./Dinamik_Akustik_GT.html">
+              <span>EXECUTE SIMULATION</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
         </article>
 
+        <!-- MODUL 05 -->
         <article class="card" data-category="turbin-uap">
           <div>
-            <div class="module-num">Simulasi 05</div>
-            <span class="tag">Turbin Uap</span>
-            <h2>Differential Expansion &amp; Axial Displacement</h2>
-            <p>
-              Visualisasi 3D pemuaian diferensial (Differential Expansion) dan pergeseran aksial rotor
-              (Axial Displacement) pada sistem turbin uap selama operasi.
-            </p>
+            <a class="preview-box" href="./TS_DE&amp;AD.html" aria-label="Preview Differential Expansion & Axial Displacement">
+              <img src="./thumbnails/ts-de-ad.png" alt="Potongan Simulasi Turbin Uap DE & AD" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="schematic-fallback">
+                <!-- Blueprint SVG Rotor Expansion -->
+                <svg width="160" height="90" viewBox="0 0 160 90" fill="none" stroke="#00e5ff" stroke-width="1.2">
+                  <rect x="20" y="40" width="120" height="10" stroke-opacity="0.8"/>
+                  <rect x="42" y="25" width="76" height="40" stroke-opacity="0.5" stroke-dasharray="3 2"/>
+                  <line x1="60" y1="28" x2="60" y2="62" stroke="#f59e0b"/>
+                  <line x1="80" y1="28" x2="80" y2="62" stroke="#f59e0b"/>
+                  <line x1="100" y1="28" x2="100" y2="62" stroke="#f59e0b"/>
+                  <path d="M124 32 H138 M134 29 L138 32 L134 35" stroke="#f59e0b"/>
+                </svg>
+              </div>
+              <div class="preview-hud">
+                <div class="hud-top">
+                  <span class="hud-tag">VIEW: ROTOR-DISP</span>
+                  <span>[WEBGL]</span>
+                </div>
+                <div class="hud-bottom">
+                  <span>UNIT: ST-DEAD-05</span>
+                  <span>CLICK TO LAUNCH</span>
+                </div>
+              </div>
+            </a>
+            <div class="card-body">
+              <div class="card-meta">
+                <span class="module-num">MOD-05</span>
+                <span class="tag">Turbin Uap</span>
+              </div>
+              <h2>Differential Expansion &amp; Axial Displacement</h2>
+              <p>
+                Visualisasi 3D pemuaian diferensial (Differential Expansion) dan pergeseran aksial rotor
+                (Axial Displacement) pada sistem turbin uap selama operasi.
+              </p>
+            </div>
           </div>
-          <a class="card-link" href="./TS_DE&amp;AD.html">
-            Buka Simulasi Turbin Uap (DE &amp; AD) &rarr;
-          </a>
+          <div class="card-footer">
+            <a class="card-link" href="./TS_DE&amp;AD.html">
+              <span>EXECUTE SIMULATION</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
         </article>
       </div>
 
       <section class="tips">
-        <h3>Panduan Cepat</h3>
+        <h3>// PARAMETER KONTROL &amp; OPERASIONAL</h3>
         <ul>
-          <li><strong>Rotasi &amp; Zoom:</strong> Seret (drag) untuk memutar tampilan 3D, gunakan scroll mouse atau cubit layar untuk memperbesar/memperkecil.</li>
-          <li><strong>Cache Browser:</strong> Jika setelah pembaruan file di GitHub tampilan belum berubah, tekan <strong>Ctrl + F5</strong> (atau <strong>Cmd + Shift + R</strong>).</li>
+          <li><strong>NAVIGASI VIEWPORT 3D:</strong> Klik &amp; seret (drag) untuk orbit kamera, scroll mouse atau cubit layar untuk zoom in/out objek.</li>
+          <li><strong>THUMBNAIL PREVIEW:</strong> Simpan tangkapan layar simulasi ke folder <code>thumbnails/</code> (format <code>.png</code> rasio 16:9) untuk menggantikan tampilan skematik default.</li>
+          <li><strong>HARD REFRESH CACHE:</strong> Jika terjadi pembaruan aset simulasi di repository namun tampilan belum berubah, tekan <strong>Ctrl + F5</strong> (atau <strong>Cmd + Shift + R</strong>).</li>
         </ul>
       </section>
     </main>
 
     <footer>
-      Belajar Dulu &bull; 5 Modul Simulasi 3D Interaktif
+      <div>&copy; MISYA ENGINEERING &bull; POWER PLANT 3D SIMULATION</div>
+      <div>REV 2.1 // WEBGL INTERACTIVE</div>
     </footer>
   </div>
 
